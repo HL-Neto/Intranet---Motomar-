@@ -1,0 +1,489 @@
+/* =========================================================
+   Login e registro — Intranet Motomar
+   Estrutura: .container > .card > form (h1, label, input, button)
+
+   O painel escuro com a cena de chat é feito só com pseudo-elementos,
+   posicionados em relação ao .container:
+     .container::before  painel escuro
+     .container::after   card de aviso
+     .card::before       selo de notificação
+     .card::after        mensagem recebida
+     form::before        mensagem enviada
+     form::after         frase do painel
+   ========================================================= */
+
+/* ===== Fontes (Barlow, licença SIL Open Font License) ===== */
+
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/barlow-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/barlow-500.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Barlow";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/barlow-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/barlow-condensed-600.woff2") format("woff2");
+}
+
+/* Tira a margem padrão do navegador só nas páginas que usam este CSS */
+:global(body):has(.container) {
+  margin: 0;
+}
+
+/* ===== Layout ===== */
+
+.container {
+  --vermelho: #d42020;
+  --vermelho-escuro: #b11b1b;
+  --alerta: #ffc531;
+  --preto: #16181c;
+  --tinta: #1e2126;
+  --grafite: #5b616b;
+  --borda: #8a919c;
+  --papel: #ffffff;
+  --sombra: 0 12px 28px rgba(0, 0, 0, 0.45);
+
+  /* medidas da cena de chat */
+  --painel: clamp(380px, 44%, 640px);
+  --cena-w: 360px;
+  --cena-x: calc((var(--painel) - var(--cena-w)) / 2);
+  --cena-y: calc(50% - 150px);
+  --passo-1: 104px; /* distância do aviso até a mensagem recebida */
+  --passo-2: 176px; /* distância do aviso até a mensagem enviada */
+
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--painel) 1fr;
+  grid-template-areas: "painel conteudo";
+  min-height: 100vh;
+  min-height: 100dvh; /* navegadores sem suporte usam o 100vh acima */
+  box-sizing: border-box;
+  background: var(--papel);
+  color: var(--tinta);
+  color-scheme: light;
+  font-family: "Barlow", system-ui, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.container::before {
+  content: "";
+  grid-area: painel;
+  background: var(--preto);
+}
+
+.card {
+  grid-area: conteudo;
+  align-self: center;
+  justify-self: center;
+  width: 100%;
+  max-width: 408px;
+  padding: 56px 24px;
+  box-sizing: border-box;
+}
+
+/* ===== Cena de chat ===== */
+
+.container::after,
+.card::before,
+.card::after,
+.card form::before,
+.card form::after {
+  position: absolute;
+  box-sizing: border-box;
+  font-family: "Barlow", system-ui, "Segoe UI", Roboto, sans-serif;
+  animation: surgir 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+
+/* Card de aviso */
+.container::after {
+  content: "Novo aviso no mural";
+  content: "Novo aviso no mural" / "";
+  top: var(--cena-y);
+  left: var(--cena-x);
+  width: var(--cena-w);
+  padding: 22px 24px 22px 76px;
+  border-radius: 18px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='20' fill='%23d42020'/%3E%3Cg transform='translate(8 8)' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 11 18-5v12L3 14v-3z'/%3E%3Cpath d='M11.6 16.8a3 3 0 1 1-5.8-1.6'/%3E%3C/g%3E%3C/svg%3E")
+      20px center / 40px 40px no-repeat,
+    var(--papel);
+  box-shadow: var(--sombra);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--tinta);
+  transform-origin: left center;
+  animation-delay: 0.15s;
+}
+
+/* Selo de notificação no canto do aviso */
+.card::before {
+  content: "3";
+  content: "3" / "";
+  z-index: 1; /* fica por cima do card de aviso */
+  top: calc(var(--cena-y) - 14px);
+  left: calc(var(--cena-x) + var(--cena-w) - 24px);
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--alerta);
+  box-shadow: 0 0 0 4px var(--preto);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 38px;
+  text-align: center;
+  color: var(--tinta);
+  animation-name: estalar;
+  animation-duration: 0.45s;
+  animation-delay: 0.6s;
+}
+
+/* Mensagem recebida */
+.card::after {
+  content: "Bom dia, equipe!";
+  content: "Bom dia, equipe!" / "";
+  top: calc(var(--cena-y) + var(--passo-1));
+  left: var(--cena-x);
+  padding: 14px 20px;
+  border-radius: 22px 22px 22px 6px;
+  background: var(--papel);
+  box-shadow: var(--sombra);
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--tinta);
+  transform-origin: left bottom;
+  animation-delay: 0.95s;
+}
+
+/* Mensagem enviada */
+.card form::before {
+  content: "Bom dia! Já vi o aviso.";
+  content: "Bom dia! Já vi o aviso." / "";
+  top: calc(var(--cena-y) + var(--passo-2));
+  right: calc(100% - var(--cena-x) - var(--cena-w));
+  padding: 14px 20px;
+  border-radius: 22px 22px 6px 22px;
+  background: var(--vermelho);
+  box-shadow: var(--sombra);
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--papel);
+  transform-origin: right bottom;
+  animation-delay: 1.5s;
+}
+
+/* Frase do painel */
+.card form::after {
+  content: "Chat, conversas e avisos da equipe em um só lugar.";
+  content: "Chat, conversas e avisos da equipe em um só lugar." / "";
+  bottom: 56px;
+  left: var(--cena-x);
+  width: var(--cena-w);
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.05;
+  text-wrap: balance;
+  color: var(--papel);
+  animation: none;
+}
+
+@keyframes surgir {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes estalar {
+  0% {
+    opacity: 0;
+    transform: scale(0);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* ===== Título ===== */
+
+.card h1 {
+  margin: 0 0 40px;
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-size: clamp(2.25rem, 1.5rem + 2vw, 3rem); /* "Intranet Motomar" cabe numa linha */
+  font-weight: 600;
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  color: var(--tinta);
+}
+
+/* Primeira letra maiúscula, sem mudar o texto do TSX */
+.card h1::first-letter,
+.card label::first-letter,
+.card button::first-letter {
+  text-transform: uppercase;
+}
+
+/* ===== Formulário ===== */
+
+.card form {
+  display: flex;
+  flex-direction: column;
+}
+
+.card label {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--tinta);
+}
+
+.card input + label {
+  margin-top: 20px;
+}
+
+.card input {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--papel);
+  font: inherit;
+  font-size: 16px; /* 16px evita o zoom automático no iPhone */
+  color: var(--tinta);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.card input:hover {
+  border-color: var(--grafite);
+}
+
+.card input:focus {
+  border-color: var(--vermelho);
+  box-shadow: 0 0 0 3px rgba(212, 32, 32, 0.18);
+}
+
+/* Autopreenchimento do Chrome sem o fundo azul/amarelo */
+.card input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 48px var(--papel) inset;
+  -webkit-text-fill-color: var(--tinta);
+}
+
+.card input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 48px var(--papel) inset, 0 0 0 3px rgba(212, 32, 32, 0.18);
+}
+
+/* Campo de número sem as setinhas */
+.card input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.card input::-webkit-outer-spin-button,
+.card input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* ===== Botão ===== */
+
+.card button {
+  height: 52px;
+  margin-top: 32px;
+  border: none;
+  border-radius: 6px;
+  background: var(--vermelho);
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.card button:hover {
+  background: var(--vermelho-escuro);
+}
+
+.card button:active {
+  translate: 0 1px;
+}
+
+.card button:focus-visible {
+  outline: 3px solid var(--vermelho);
+  outline-offset: 3px;
+}
+
+.card button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ===== Seta de voltar (registro) ===== */
+
+.voltar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 24px;
+  box-sizing: border-box;
+  border: 1px solid #d5d9de;
+  border-radius: 50%;
+  background: var(--papel);
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.voltar img {
+  display: block;
+  transition: translate 0.15s;
+}
+
+.voltar:hover {
+  background: #f1f2f4;
+  border-color: var(--borda);
+}
+
+.voltar:hover img {
+  translate: -2px 0;
+}
+
+.voltar:focus-visible {
+  outline: 3px solid var(--vermelho);
+  outline-offset: 2px;
+}
+
+/* ===== Link de registro ===== */
+
+.registro {
+  margin: 24px 0 0;
+  font-size: 15px;
+  color: var(--grafite);
+}
+
+.registro a {
+  font-weight: 600;
+  color: var(--vermelho);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: rgba(212, 32, 32, 0.35);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.15s;
+}
+
+.registro a:hover {
+  text-decoration-color: currentColor;
+}
+
+.registro a:focus-visible {
+  outline: 2px solid var(--vermelho);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* ===== Mensagens do formulário ===== */
+
+.erro,
+.sucesso {
+  margin: 16px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.erro {
+  color: var(--vermelho);
+}
+
+.sucesso {
+  color: var(--tinta);
+}
+
+/* ===== Tablet e celular: o painel vira uma faixa no topo ===== */
+
+@media (max-width: 960px) {
+  .container {
+    /* alinha a cena com o formulário (408px de largura, 20px de respiro) */
+    --cena-w: min(368px, calc(100% - 40px));
+    --cena-x: max(20px, calc((100% - 368px) / 2));
+    --cena-y: 28px;
+    --passo-1: 96px;
+    --passo-2: 160px;
+
+    grid-template-columns: 1fr;
+    grid-template-rows: 272px auto;
+    grid-template-areas:
+      "painel"
+      "conteudo";
+  }
+
+  .container::after {
+    padding: 20px 20px 20px 72px;
+    font-size: 18px;
+  }
+
+  .card::after,
+  .card form::before {
+    padding: 12px 18px;
+    font-size: 17px;
+  }
+
+  /* No celular a frase sai para sobrar espaço para o formulário */
+  .card form::after {
+    content: none;
+  }
+
+  .card {
+    align-self: start;
+    padding: 40px 20px 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .container::after,
+  .card::before,
+  .card::after,
+  .card form::before {
+    animation: none;
+  }
+}
