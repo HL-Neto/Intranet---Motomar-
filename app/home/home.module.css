@@ -1,0 +1,301 @@
+/* =========================================================
+   Home — Intranet Motomar
+   Estrutura: .saudacao + .contatos (botões, busca, lista) + .conversas
+   As cores e fontes vêm do layout.module.css
+   ========================================================= */
+
+.saudacao {
+  margin: 0 0 32px;
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-size: clamp(2rem, 1.5rem + 2vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+/* Primeira letra maiúscula, sem mudar o texto do TSX (igual ao login) */
+.contatos button::first-letter,
+.contatos label::first-letter,
+.conversas button::first-letter,
+.painel h2::first-letter {
+  text-transform: uppercase;
+}
+
+/* ===== Botões ===== */
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.botao,
+.botaoSecundario,
+.campo button {
+  height: 48px;
+  padding: 0 22px;
+  border-radius: 6px;
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.botao,
+.campo button {
+  border: none;
+  background: var(--vermelho);
+  color: #fff;
+}
+
+.botao:hover,
+.campo button:hover {
+  background: var(--vermelho-escuro);
+}
+
+.botaoSecundario {
+  border: 1px solid var(--borda);
+  background: var(--papel);
+  color: var(--tinta);
+}
+
+.botaoSecundario:hover,
+.botaoSecundario[aria-expanded="true"] {
+  border-color: var(--tinta);
+}
+
+/* Botão pequeno dentro das listas (conversar, adicionar aos contatos) */
+.botaoLinha {
+  flex: none;
+  height: 36px;
+  margin-left: auto;
+  padding: 0 14px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--papel);
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--tinta);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.botaoLinha:hover {
+  border-color: var(--tinta);
+  background: var(--fundo);
+}
+
+.botao:active,
+.botaoSecundario:active,
+.botaoLinha:active,
+.campo button:active {
+  translate: 0 1px;
+}
+
+.botao:focus-visible,
+.botaoSecundario:focus-visible,
+.botaoLinha:focus-visible,
+.campo button:focus-visible {
+  outline: 3px solid var(--vermelho);
+  outline-offset: 3px;
+}
+
+.campo button:disabled,
+.botaoLinha:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ===== Painéis (busca, lista de contatos, conversas) ===== */
+
+.painel {
+  margin-top: 20px;
+  padding: 24px;
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  background: var(--papel);
+  animation: abrir 0.2s ease-out both;
+}
+
+@keyframes abrir {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* ===== Barra de busca ===== */
+
+.painel label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.campo {
+  display: flex;
+  gap: 8px;
+}
+
+.campo input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--papel);
+  font: inherit;
+  font-size: 16px; /* 16px evita o zoom automático no iPhone */
+  color: var(--tinta);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.campo input:hover {
+  border-color: var(--grafite);
+}
+
+.campo input:focus {
+  border-color: var(--vermelho);
+  box-shadow: 0 0 0 3px rgba(212, 32, 32, 0.18);
+}
+
+.campo button {
+  flex: none;
+}
+
+.erro,
+.ok {
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.erro {
+  color: var(--vermelho);
+}
+
+.ok {
+  color: var(--verde);
+}
+
+/* ===== Listas (contatos e conversas) ===== */
+
+.painel h2 {
+  margin: 0 0 8px;
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.aviso {
+  margin: 0;
+  color: var(--grafite);
+}
+
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--linha);
+}
+
+.lista li:first-child {
+  border-top: none;
+}
+
+.avatar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--preto);
+  font-weight: 600;
+  color: var(--papel);
+}
+
+.dados {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.nome {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.email {
+  font-size: 14px;
+  color: var(--grafite);
+  overflow-wrap: anywhere;
+}
+
+/* ===== Conversas ===== */
+
+.conversas {
+  margin-top: 40px;
+}
+
+/* A conversa inteira é o link; o botão de adicionar fica fora dele */
+.abrirConversa {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin: -6px;
+  padding: 6px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  transition: background 0.15s;
+}
+
+.abrirConversa:hover {
+  background: var(--fundo);
+}
+
+.abrirConversa:focus-visible {
+  outline: 3px solid var(--vermelho);
+  outline-offset: 2px;
+}
+
+.naoContato {
+  font-size: 14px;
+  color: var(--vermelho);
+}
+
+/* ===== Celular ===== */
+
+@media (max-width: 480px) {
+  .painel {
+    padding: 20px 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .painel {
+    animation: none;
+  }
+}

@@ -424,19 +424,11 @@
 
 /* ===== Mensagens do formulário ===== */
 
-.erro,
-.sucesso {
+.erro {
   margin: 16px 0 0;
   font-size: 14px;
   line-height: 1.4;
-}
-
-.erro {
   color: var(--vermelho);
-}
-
-.sucesso {
-  color: var(--tinta);
 }
 
 /* ===== Tablet e celular: o painel vira uma faixa no topo ===== */

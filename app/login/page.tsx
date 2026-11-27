@@ -28,9 +28,7 @@ export default function Login() {
         if (error) {
 
             setErrorMessage(
-                error.code === "invalid_credentials" ? "Email ou senha incorretos." :
-                error.code === "email_not_confirmed" ? "Confirme seu email pelo link que enviamos antes de entrar." :
-                error.message
+                error.code === "invalid_credentials" ? "Email ou senha incorretos." : error.message
             );
             setLoading(false);
             return;

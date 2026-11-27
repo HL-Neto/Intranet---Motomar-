@@ -16,14 +16,12 @@ export default function Register(){
     const [password, setPassword] = useState("")
     const [confirmPassword, setConfirmPassword] = useState("")
     const [errorMessage, setErrorMessage] = useState("")
-    const [successMessage, setSuccessMessage] = useState("")
     const [loading, setLoading] = useState(false)
 
     async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
 
         event.preventDefault()
         setErrorMessage("")
-        setSuccessMessage("")
 
         if (password !== confirmPassword) {
             setErrorMessage("As senhas não conferem.")
@@ -45,13 +43,14 @@ export default function Register(){
             return
         }
 
-       
-        if (data.session) {
-            router.replace("/home")
-        } else {
-            setSuccessMessage("Cadastro feito! Confirme pelo link que enviamos para o seu email e depois faça login.")
+        // Sem confirmação por email, o signUp já devolve a sessão e o usuário entra direto
+        if (!data.session) {
+            setErrorMessage("Cadastro feito, mas não foi possível entrar automaticamente. Faça login.")
             setLoading(false)
+            return
         }
+
+        router.replace("/home")
 
     }
 
@@ -84,7 +83,6 @@ export default function Register(){
                     <input id="confisenha" type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={6} required />
 
                     {errorMessage && <p className={styles.erro} role="alert">{errorMessage}</p>}
-                    {successMessage && <p className={styles.sucesso} role="status">{successMessage}</p>}
 
                     <button type="submit" disabled={loading}>{loading ? "cadastrando..." : "cadastrar"}</button>
 

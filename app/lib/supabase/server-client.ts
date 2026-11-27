@@ -1,5 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
+import type { Database } from "./database.types";
 
 function getEnvironmentVariables() {
 
@@ -19,9 +21,14 @@ function getEnvironmentVariables() {
 export async function createSupabaseServerClient() {
 
     const { supabaseUrl, supabaseAnonKey } = getEnvironmentVariables();
+
+    // O Supabase lê a hora atual (validade da sessão) e chama a rede, então tudo
+    // que usa este cliente só pode rodar na hora do pedido, nunca no pré-render
+    await connection();
+
     const cookieStore = await cookies();
 
-    return createServerClient(supabaseUrl, supabaseAnonKey, {
+    return createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
 
         cookies: {
 

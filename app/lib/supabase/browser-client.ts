@@ -1,9 +1,11 @@
 import { createBrowserClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "./database.types";
 
-let client: SupabaseClient | null = null;
+// Um cliente só para a página inteira (criar vários abriria várias conexões de tempo real)
+let client: SupabaseClient<Database> | null = null;
 
-export function getSupabaseBrowserClient(): SupabaseClient {
+export function getSupabaseBrowserClient(): SupabaseClient<Database> {
 
     if (client) {
         return client;
@@ -18,7 +20,7 @@ export function getSupabaseBrowserClient(): SupabaseClient {
         );
     }
 
-    client = createBrowserClient(supabaseUrl, supabaseAnonKey);
+    client = createBrowserClient<Database>(supabaseUrl, supabaseAnonKey);
 
     return client;
 
