@@ -27,6 +27,11 @@ test("Bruno abre o chat com a Ana; abrir de novo devolve o mesmo", async () => {
     assert.equal(denovo, chat);
 });
 
+test("chat direto nasce com os dois como membros, nenhum admin", async () => {
+    const membros = await banco.admin("select user_id, admin from public.chat_membros where chat_id = $1 order by user_id", [chat]);
+    assert.deepEqual(membros, [{ user_id: ANA, admin: false }, { user_id: BRUNO, admin: false }]);
+});
+
 test("chat sem mensagem não aparece para a Ana", async () => {
     assert.equal((await banco.como(ANA, "select * from public.listar_conversas()")).length, 0);
 });

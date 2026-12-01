@@ -16,6 +16,7 @@ const pastaDasMigracoes = join(pastaDosTestes, "..", "migrations");
 export const ANA = "11111111-1111-1111-1111-111111111111";
 export const BRUNO = "22222222-2222-2222-2222-222222222222";
 export const CARLA = "33333333-3333-3333-3333-333333333333";
+export const DIEGO = "44444444-4444-4444-4444-444444444444";
 
 async function carregarPGlite() {
     if (process.env.PGLITE_DIR) {
@@ -27,7 +28,9 @@ async function carregarPGlite() {
 
 // cadastrarAntesDe: nome (ou começo do nome) de uma migração. Se informado, os usuários
 // de exemplo são cadastrados antes dela, simulando quem já existia quando ela rodou.
-export async function criarBanco({ cadastrarAntesDe } = {}) {
+// depoisDeCadastrar: função opcional chamada logo depois de cadastrar os usuários (antes da
+// migração indicada em cadastrarAntesDe, ou no fim das migrações); serve para montar dados antigos.
+export async function criarBanco({ cadastrarAntesDe, depoisDeCadastrar } = {}) {
 
     const { PGlite } = await carregarPGlite();
     const banco = new Banco(new PGlite());
@@ -41,6 +44,7 @@ export async function criarBanco({ cadastrarAntesDe } = {}) {
     for (const nome of migracoes) {
         if (cadastrarAntesDe && !cadastrou && nome >= cadastrarAntesDe) {
             await cadastrarUsuarios(banco);
+            if (depoisDeCadastrar) await depoisDeCadastrar(banco);
             cadastrou = true;
         }
         await banco.pg.exec(readFileSync(join(pastaDasMigracoes, nome), "utf8"));
@@ -48,6 +52,7 @@ export async function criarBanco({ cadastrarAntesDe } = {}) {
 
     if (!cadastrou) {
         await cadastrarUsuarios(banco);
+        if (depoisDeCadastrar) await depoisDeCadastrar(banco);
     }
 
     return banco;
@@ -62,6 +67,14 @@ async function cadastrarUsuarios(banco) {
             ('${BRUNO}', 'bruno@motomar.com.br', '{"login": "bruno", "number": "2222"}'),
             ('${CARLA}', 'carla@motomar.com.br', '{"login": "carla"}')
     `);
+}
+
+// Cadastra mais um usuário (o trigger cria o perfil dele)
+export async function cadastrar(banco, id, email, login) {
+    await banco.admin(
+        "insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, jsonb_build_object('login', $3::text))",
+        [id, email, login],
+    );
 }
 
 class Banco {
