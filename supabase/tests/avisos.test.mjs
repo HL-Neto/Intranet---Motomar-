@@ -103,3 +103,38 @@ test("sem responsável, os dados do Avisos trazem responsável vazio", async () 
     const [{ id }] = await novo.admin("select id from public.chats where tipo = 'avisos'");
     assert.equal((await novo.como(BRUNO, "select responsavel from public.info_grupo($1)", [id]))[0].responsavel, null);
 });
+
+async function enviarNoAvisos(n, atras) {
+    const id = `dddddddd-dddd-dddd-dddd-ddddddddddd${n}`;
+    const caminho = `${avisos}/${id}`;
+    await banco.como(ANA, "insert into storage.objects (bucket_id, name) values ('chat-arquivos', $1)", [caminho]);
+    await banco.como(ANA, "insert into public.mensagens (id, chat_id, tipo, arquivo_path, arquivo_nome) values ($1, $2, 'imagem', $3, 'cartaz.jpg')", [id, avisos, caminho]);
+    await banco.admin("update public.mensagens set created_at = now() - $2::interval where id = $1", [id, atras]);
+    return { id, caminho };
+}
+const ve = async (quem, caminho) => (await banco.como(quem, "select id from storage.objects where name = $1", [caminho])).length === 1;
+
+test("arquivo do Avisos continua disponível depois de 30 horas, e ninguém o apaga pelo app", async () => {
+    const { id, caminho } = await enviarNoAvisos(1, "31 hours");
+    assert.equal(await ve(BRUNO, caminho), true);
+    assert.equal(await ve(DIEGO, caminho), true, "quem entrou depois também vê");
+    for (const quem of [BRUNO, ANA]) {
+        assert.equal((await banco.como(quem, "delete from storage.objects where name = $1 returning id", [caminho])).length, 0, quem);
+    }
+    assert.equal(await banco.erroComo(BRUNO, "select public.confirmar_download($1)", [id]), "operacao_no_avisos");
+    assert.equal((await banco.servidor("select * from public.arquivos_vencidos()")).some((v) => v.mensagem_id === id), false);
+});
+
+test("depois de 6 meses, o arquivo do Avisos é recusado e vai para a limpeza", async () => {
+    const velho = await enviarNoAvisos(2, "6 months 1 day");
+    const recente = await enviarNoAvisos(3, "5 months");
+    assert.equal(await ve(BRUNO, velho.caminho), false);
+    assert.equal(await ve(BRUNO, recente.caminho), true);
+    const lista = await banco.servidor("select * from public.arquivos_vencidos()");
+    assert.equal(lista.find((v) => v.mensagem_id === velho.id)?.motivo, "vencido");
+    assert.equal(lista.some((v) => v.mensagem_id === recente.id), false);
+});
+
+test("só a responsável sobe arquivo no Avisos", async () => {
+    assert.match(await banco.erroComo(BRUNO, "insert into storage.objects (bucket_id, name) values ('chat-arquivos', $1)", [`${avisos}/x`]), /row-level security/);
+});

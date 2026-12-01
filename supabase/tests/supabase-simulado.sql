@@ -37,6 +37,7 @@ create table storage.objects (
     bucket_id text references storage.buckets (id),
     name text,
     owner uuid default auth.uid(),
+    owner_id text default (auth.uid())::text,
     created_at timestamptz not null default now()
 );
 
@@ -57,3 +58,4 @@ create publication supabase_realtime;
 -- ===== permissões que o Supabase já dá =====
 grant usage on schema public, auth, storage to anon, authenticated, service_role;
 grant select, insert, delete on storage.objects to authenticated;
+grant select, insert, update, delete on storage.objects to service_role;

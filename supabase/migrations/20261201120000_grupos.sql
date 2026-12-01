@@ -640,6 +640,8 @@ begin
         raise exception 'remover_voce';
     end if;
 
+    perform public.ajustar_destinatarios(id_chat, usuario,
+        (select m.entrou_em from public.chat_membros m where m.chat_id = id_chat and m.user_id = usuario));
     delete from public.chat_membros m where m.chat_id = id_chat and m.user_id = usuario;
     -- quem não estava no grupo: não é erro e não deixa mensagem
     if found then
@@ -660,6 +662,8 @@ declare
 begin
     perform public.exigir_membro_de_grupo(id_chat);
 
+    perform public.ajustar_destinatarios(id_chat, eu,
+        (select m.entrou_em from public.chat_membros m where m.chat_id = id_chat and m.user_id = eu));
     delete from public.chat_membros m where m.chat_id = id_chat and m.user_id = eu;
 
     -- o último a sair apaga o grupo (mensagens e downloads vão junto, em cascata)
@@ -864,3 +868,245 @@ grant execute on function public.listar_membros(uuid) to authenticated;
 
 -- função do painel: o app não chama
 revoke execute on function public.criar_setor(text, uuid) from public, anon, authenticated;
+
+
+-- =====================================================================
+-- 4) ARQUIVOS EM GRUPO E NO AVISOS
+-- =====================================================================
+-- Fora do Avisos, o arquivo sai do servidor quando todos os destinatários baixam, ou em 30 horas.
+-- No Avisos, o arquivo fica 6 meses e o app não apaga.
+-- Sequência do último download: confirmar_download (devolve true) -> o app remove do Storage
+-- -> marcar_arquivos_baixados. A mensagem só é marcada depois que o arquivo realmente saiu.
+
+
+-- ===== quem já baixou =====
+
+-- quem sai do grupo deixa de ser destinatário do que ainda não baixou: sem isso, o arquivo
+-- esperaria por uma pessoa que não pode mais baixar. Quem já baixou continua contado.
+create function public.ajustar_destinatarios(id_chat uuid, usuario uuid, desde timestamptz)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+    update public.mensagens m
+    set destinatarios = m.destinatarios - 1
+    where m.chat_id = id_chat
+      and m.arquivo_path is not null
+      and m.destinatarios is not null
+      and m.autor_id <> usuario
+      and m.created_at >= desde
+      and not exists (
+          select 1 from public.downloads d
+          where d.mensagem_id = m.id and d.user_id = usuario
+      );
+$$;
+
+revoke execute on function public.ajustar_destinatarios(uuid, uuid, timestamptz) from public, anon, authenticated;
+
+-- o app baixa o arquivo, guarda no aparelho e chama esta função. Devolve true quando todos os
+-- destinatários já baixaram: aí o app remove o arquivo do Storage e chama marcar_arquivos_baixados.
+-- erros: nao_logado, mensagem_nao_encontrada, voce_enviou, sem_arquivo, operacao_no_avisos
+drop function public.confirmar_download(uuid);
+
+create function public.confirmar_download(id_mensagem uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    eu uuid := (select auth.uid());
+    msg record;
+    novo_download boolean;
+begin
+    if eu is null then
+        raise exception 'nao_logado';
+    end if;
+
+    -- ver a mensagem já prova que eu era membro quando ela foi enviada
+    select m.autor_id, m.tipo, c.tipo as tipo_chat into msg
+    from public.mensagens m
+    join public.chats c on c.id = m.chat_id
+    where m.id = id_mensagem
+      and m.created_at >= public.leitura_desde(m.chat_id);
+
+    if not found then
+        raise exception 'mensagem_nao_encontrada';
+    end if;
+
+    if msg.autor_id = eu then
+        raise exception 'voce_enviou';
+    end if;
+
+    if msg.tipo in ('texto', 'sistema') then
+        raise exception 'sem_arquivo';
+    end if;
+
+    if msg.tipo_chat = 'avisos' then
+        raise exception 'operacao_no_avisos';
+    end if;
+
+    insert into public.downloads (mensagem_id, user_id)
+    values (id_mensagem, eu)
+    on conflict do nothing;
+    novo_download := found;
+
+    if novo_download then
+        update public.mensagens set baixados = baixados + 1 where id = id_mensagem;
+    end if;
+
+    return coalesce((select m.baixados >= m.destinatarios from public.mensagens m where m.id = id_mensagem), false);
+end;
+$$;
+
+revoke execute on function public.confirmar_download(uuid) from public, anon;
+grant execute on function public.confirmar_download(uuid) to authenticated;
+
+-- depois que o arquivo saiu do Storage, a mensagem é marcada como baixada. Só marca se todos
+-- baixaram e o arquivo não está mais no Storage: assim não dá para esconder um arquivo que
+-- ainda existe. auth.uid() nulo é a Edge Function de limpeza (service_role).
+create function public.marcar_arquivos_baixados(ids uuid[])
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+    update public.mensagens m
+    set arquivo_path = null, baixado_em = now()
+    where m.id = any(ids)
+      and m.arquivo_path is not null
+      and m.destinatarios is not null and m.baixados >= m.destinatarios
+      and ((select auth.uid()) is null or public.sou_membro(m.chat_id))   -- nulo = Edge Function (service_role)
+      and not exists (select 1 from storage.objects o where o.bucket_id = 'chat-arquivos' and o.name = m.arquivo_path);
+$$;
+
+revoke execute on function public.marcar_arquivos_baixados(uuid[]) from public, anon;
+grant execute on function public.marcar_arquivos_baixados(uuid[]) to authenticated, service_role;
+
+
+-- ===== Storage: regras de enviar, baixar e apagar =====
+-- security definer: as regras precisam enxergar todas as mensagens, não só as que o RLS libera.
+
+-- arquivo que a própria pessoa subiu e que nenhuma mensagem usa (envio que falhou no meio)
+create function public.arquivo_solto_de(caminho text, dono text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select dono = (select auth.uid())::text
+       and not exists (select 1 from public.mensagens m where m.arquivo_path = caminho);
+$$;
+
+create function public.pode_enviar_arquivo(caminho text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select coalesce((select public.posso_enviar(c.id) from public.chats c where c.id::text = split_part(caminho, '/', 1)), false);
+$$;
+
+-- arquivo_solto_de também aparece aqui: no Supabase, remover um arquivo exige permissão de
+-- ler e de apagar. Sem isso, o "desfazer envio" que a regra de apagar permite nunca funcionaria.
+create function public.pode_baixar_arquivo(caminho text, dono text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select exists (
+        select 1 from public.mensagens m join public.chats c on c.id = m.chat_id
+        where m.arquivo_path = caminho
+          and m.created_at >= public.leitura_desde(m.chat_id)
+          -- os prazos andam junto com arquivos_vencidos() e app/lib/prazos.ts
+          and m.created_at > now() - case when c.tipo = 'avisos' then interval '6 months' else interval '30 hours' end
+    ) or public.arquivo_solto_de(caminho, dono);
+$$;
+
+create function public.pode_apagar_arquivo(caminho text, dono text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select exists (
+        select 1 from public.mensagens m join public.chats c on c.id = m.chat_id
+        where m.arquivo_path = caminho and c.tipo <> 'avisos'
+          and m.destinatarios is not null and m.baixados >= m.destinatarios
+          and public.sou_membro(m.chat_id)
+    ) or public.arquivo_solto_de(caminho, dono);
+$$;
+
+revoke execute on function public.arquivo_solto_de(text, text) from public, anon;
+revoke execute on function public.pode_enviar_arquivo(text) from public, anon;
+revoke execute on function public.pode_baixar_arquivo(text, text) from public, anon;
+revoke execute on function public.pode_apagar_arquivo(text, text) from public, anon;
+grant execute on function public.arquivo_solto_de(text, text) to authenticated;
+grant execute on function public.pode_enviar_arquivo(text) to authenticated;
+grant execute on function public.pode_baixar_arquivo(text, text) to authenticated;
+grant execute on function public.pode_apagar_arquivo(text, text) to authenticated;
+
+drop policy "membros enviam arquivos no chat" on storage.objects;
+drop policy "membros baixam arquivos do chat em até 30 horas" on storage.objects;
+drop policy "membros apagam arquivos do chat" on storage.objects;
+
+create policy "membros enviam arquivos onde podem escrever" on storage.objects
+for insert to authenticated with check (bucket_id = 'chat-arquivos' and public.pode_enviar_arquivo(name));
+
+create policy "membros baixam arquivos dentro do prazo" on storage.objects
+for select to authenticated using (bucket_id = 'chat-arquivos' and public.pode_baixar_arquivo(name, owner_id));
+
+create policy "arquivos saem do servidor só pelas regras" on storage.objects
+for delete to authenticated using (bucket_id = 'chat-arquivos' and public.pode_apagar_arquivo(name, owner_id));
+
+
+-- ===== o que a limpeza automática deve apagar =====
+-- usada pela Edge Function limpar-arquivos, que roda de hora em hora
+drop function public.arquivos_vencidos();
+
+create function public.arquivos_vencidos()
+returns table (mensagem_id uuid, caminho text, motivo text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    (
+        -- fora do Avisos: todos os destinatários baixaram (ou quem faltava saiu), mas o arquivo ficou.
+        -- Vem antes do prazo: passou de 30 horas com a conta completa continua sendo "baixado".
+        select m.id, m.arquivo_path, 'baixado'
+        from public.mensagens m join public.chats c on c.id = m.chat_id
+        where m.arquivo_path is not null and c.tipo <> 'avisos'
+          and m.destinatarios is not null and m.baixados >= m.destinatarios
+
+        union all
+
+        -- prazo vencido: 30 horas fora do Avisos, 6 meses no Avisos
+        -- (anda junto com pode_baixar_arquivo() e app/lib/prazos.ts)
+        select m.id, m.arquivo_path, 'vencido'
+        from public.mensagens m join public.chats c on c.id = m.chat_id
+        where m.arquivo_path is not null
+          and not (c.tipo <> 'avisos' and m.destinatarios is not null and m.baixados >= m.destinatarios)
+          and m.created_at < now() - case when c.tipo = 'avisos' then interval '6 months' else interval '30 hours' end
+
+        union all
+
+        -- arquivos soltos: subiram, mas a mensagem não foi criada (igual a antes)
+        select null, o.name, 'solto'
+        from storage.objects o
+        where o.bucket_id = 'chat-arquivos'
+          and o.created_at < now() - interval '30 hours'
+          and not exists (select 1 from public.mensagens m where m.arquivo_path = o.name)
+    )
+    limit 500;
+$$;
+
+-- só a Edge Function (com a chave service_role) chama esta
+revoke execute on function public.arquivos_vencidos() from public, anon, authenticated;
+grant execute on function public.arquivos_vencidos() to service_role;

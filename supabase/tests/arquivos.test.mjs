@@ -57,12 +57,15 @@ test("confirmar download: só a destinatária, e só em mensagem com arquivo", a
     assert.equal(await banco.erroComo(ANA, "select public.confirmar_download($1)", [texto]), "sem_arquivo");
 });
 
-test("Ana baixa: apaga do Storage, confirma, e a mensagem fica marcada", async () => {
+test("Ana baixa: confirma, tira do Storage e marca a mensagem", async () => {
     const id = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1";
     const caminho = `${chat}/${id}`;
-    assert.equal((await banco.como(CARLA, "delete from storage.objects where name = $1 returning id", [caminho])).length, 0, "Carla não apaga");
-    assert.equal((await banco.como(ANA, "delete from storage.objects where name = $1 returning id", [caminho])).length, 1);
-    assert.equal(await banco.erroComo(ANA, "select public.confirmar_download($1)", [id]), null);
+    const apagar = async (quem) => (await banco.como(quem, "delete from storage.objects where name = $1 returning id", [caminho])).length;
+    assert.equal(await apagar(CARLA), 0, "Carla não apaga");
+    assert.equal(await apagar(ANA), 0, "nem a Ana, antes de confirmar");
+    assert.equal((await banco.como(ANA, "select public.confirmar_download($1) as todos", [id]))[0].todos, true);
+    assert.equal(await apagar(ANA), 1);
+    await banco.como(ANA, "select public.marcar_arquivos_baixados($1)", [[id]]);
     const [mensagem] = await banco.como(BRUNO, "select * from public.mensagens where id = $1", [id]);
     assert.equal(mensagem.arquivo_path, null);
     assert.notEqual(mensagem.baixado_em, null);
@@ -88,6 +91,8 @@ test("limpeza: lista os vencidos e os arquivos soltos, e só o servidor pode cha
         [`${chat}/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa3`, `${chat}/solto`],
     );
     assert.equal(vencidos.find((v) => v.caminho.endsWith("solto")).mensagem_id, null);
+    assert.equal(vencidos.find((v) => v.caminho.endsWith("aaa3")).motivo, "vencido");
+    assert.equal(vencidos.find((v) => v.caminho.endsWith("solto")).motivo, "solto");
 
     assert.match(await banco.erroComo(ANA, "select * from public.arquivos_vencidos()"), /permission denied/);
     assert.match(await banco.erroComo(ANA, "select public.marcar_arquivos_expirados($1)", [[]]), /permission denied/);
