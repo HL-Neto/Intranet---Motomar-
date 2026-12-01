@@ -102,3 +102,14 @@ test("limpeza: marcar como expirado tira o caminho e guarda a data", async () =>
     assert.equal(mensagem.baixado_em, null);
     assert.equal((await banco.servidor("select * from public.arquivos_vencidos() where mensagem_id is not null")).length, 0);
 });
+
+test("arquivo no chat direto: 1 destinatário, e o app não escolhe a contagem", async () => {
+    const id = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa9";
+    const [m] = await banco.como(BRUNO, `
+        insert into public.mensagens (id, chat_id, tipo, arquivo_path, arquivo_nome, destinatarios)
+        values ($1, $2, 'imagem', $3, 'foto.jpg', 99) returning destinatarios, baixados`, [id, chat, `${chat}/${id}`]);
+    assert.deepEqual(m, { destinatarios: 1, baixados: 0 });
+    assert.match(await banco.erroComo(BRUNO, `
+        insert into public.mensagens (chat_id, tipo, arquivo_path, arquivo_nome, baixados)
+        values ($1, 'imagem', $2, 'foto.jpg', 1)`, [chat, `${chat}/x`]), /row-level security/);
+});

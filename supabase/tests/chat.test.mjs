@@ -33,12 +33,12 @@ test("chat direto nasce com os dois como membros, nenhum admin", async () => {
 });
 
 test("chat sem mensagem não aparece para a Ana", async () => {
-    assert.equal((await banco.como(ANA, "select * from public.listar_conversas()")).length, 0);
+    assert.equal((await banco.como(ANA, "select * from public.listar_conversas() where tipo = 'direto'")).length, 0);
 });
 
 test("depois da primeira mensagem, a Ana vê a conversa com o Bruno como não-contato", async () => {
     await banco.como(BRUNO, "insert into public.mensagens (chat_id, texto) values ($1, 'oi Ana')", [chat]);
-    const conversas = await banco.como(ANA, "select * from public.listar_conversas()");
+    const conversas = await banco.como(ANA, "select * from public.listar_conversas() where tipo = 'direto'");
     assert.equal(conversas.length, 1);
     assert.equal(conversas[0].chat_id, chat);
     assert.equal(conversas[0].login, "bruno");
@@ -56,14 +56,14 @@ test("quando a Ana adiciona o Bruno, o chat dela é o mesmo", async () => {
     const [{ id: contatoDaAna }] = await banco.como(ANA, "select public.adicionar_contato('bruno@motomar.com.br') as id");
     const [{ id: chatDaAna }] = await banco.como(ANA, "select public.abrir_chat($1) as id", [contatoDaAna]);
     assert.equal(chatDaAna, chat);
-    assert.equal((await banco.admin("select count(*)::int as n from public.chats"))[0].n, 1);
+    assert.equal((await banco.admin("select count(*)::int as n from public.chats where tipo = 'direto'"))[0].n, 1);
     const [info] = await banco.como(ANA, "select * from public.info_chat($1)", [chat]);
     assert.equal(info.e_contato, true);
 });
 
 test("Carla (fora do chat) não vê nem escreve", async () => {
     assert.equal((await banco.como(CARLA, "select id from public.mensagens")).length, 0);
-    assert.equal((await banco.como(CARLA, "select id from public.chats")).length, 0);
+    assert.equal((await banco.como(CARLA, "select id from public.chats where id = $1", [chat])).length, 0);
     assert.equal((await banco.como(CARLA, "select * from public.info_chat($1)", [chat])).length, 0);
     assert.match(await banco.erroComo(CARLA, "insert into public.mensagens (chat_id, texto) values ($1, 'x')", [chat]), /row-level security/);
     assert.equal(await banco.erroComo(CARLA, "select public.abrir_chat($1)", [contatoDoBruno]), "contato_nao_encontrado");
@@ -92,11 +92,11 @@ test("conversa mais recente vem primeiro", async () => {
     const [{ id: contatoBC }] = await banco.como(BRUNO, "select public.adicionar_contato('carla@motomar.com.br') as id");
     const [{ id: chatBC }] = await banco.como(BRUNO, "select public.abrir_chat($1) as id", [contatoBC]);
     await banco.como(BRUNO, "insert into public.mensagens (chat_id, texto) values ($1, 'oi Carla')", [chatBC]);
-    const conversas = await banco.como(BRUNO, "select chat_id from public.listar_conversas()");
+    const conversas = await banco.como(BRUNO, "select chat_id from public.listar_conversas() where tipo = 'direto'");
     assert.deepEqual(conversas.map((c) => c.chat_id), [chatBC, chat]);
 });
 
 test("apagar um usuário apaga os chats dele", async () => {
     await banco.admin("delete from auth.users where id = $1", [CARLA]);
-    assert.equal((await banco.admin("select count(*)::int as n from public.chats"))[0].n, 1, "sobra só o chat Ana-Bruno");
+    assert.equal((await banco.admin("select count(*)::int as n from public.chats where tipo = 'direto'"))[0].n, 1, "sobra só o chat Ana-Bruno");
 });

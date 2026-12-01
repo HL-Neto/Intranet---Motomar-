@@ -299,3 +299,135 @@ $$;
 -- drop function apaga os grants: refaz
 revoke execute on function public.listar_conversas() from public, anon;
 grant execute on function public.listar_conversas() to authenticated;
+
+
+-- =====================================================================
+-- 2) AVISOS E MENSAGENS DE SISTEMA
+-- =====================================================================
+
+-- o chat Avisos: um só, com todo mundo dentro. Só os admins escrevem (a responsável é
+-- definida pelo painel, em definir_responsavel_do_avisos)
+insert into public.chats (tipo, nome, so_admins_enviam) values ('avisos', 'Avisos', true);
+
+-- quem já estava cadastrado entra como membro comum
+insert into public.chat_membros (chat_id, user_id)
+select c.id, u.id
+from public.chats c, auth.users u
+where c.tipo = 'avisos';
+
+
+-- ===== quem se cadastra depois também entra no Avisos =====
+-- O cadastro nunca pode travar por causa daqui (spec 7.1): se o Avisos não existir, o select
+-- não acha nada; se qualquer outra coisa falhar, só registramos um aviso e o cadastro segue.
+create function public.entrar_no_avisos()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    begin
+        insert into public.chat_membros (chat_id, user_id)
+        select c.id, new.id from public.chats c where c.tipo = 'avisos'
+        on conflict do nothing;
+    exception when others then
+        raise warning 'não foi possível colocar % no Avisos: %', new.id, sqlerrm;
+    end;
+    return new;
+end;
+$$;
+
+create trigger avisos_entrar_no_cadastro
+after insert on auth.users
+for each row execute function public.entrar_no_avisos();
+
+-- função interna: só o gatilho chama
+revoke execute on function public.entrar_no_avisos() from public, anon, authenticated;
+
+
+-- ===== a responsável pelo Avisos =====
+-- Chamada só pelo painel (SQL Editor). A pessoa vira a única admin do Avisos.
+create function public.definir_responsavel_do_avisos(responsavel uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    id_avisos uuid;
+begin
+    if responsavel is null or not exists (select 1 from public.perfis where id = responsavel) then
+        raise exception 'usuario_nao_encontrado';
+    end if;
+
+    select id into id_avisos from public.chats where tipo = 'avisos';
+    if id_avisos is null then
+        raise exception 'avisos_nao_existe';
+    end if;
+
+    insert into public.chat_membros (chat_id, user_id, admin)
+    values (id_avisos, responsavel, true)
+    on conflict (chat_id, user_id) do update set admin = true;
+
+    -- só uma responsável: tira o admin de todos os outros
+    update public.chat_membros set admin = false
+    where chat_id = id_avisos and user_id <> responsavel and admin;
+end;
+$$;
+
+-- função interna: o app não chama
+revoke execute on function public.definir_responsavel_do_avisos(uuid) from public, anon, authenticated;
+
+
+-- ===== regras de toda mensagem nova, aplicadas antes de gravar =====
+-- * mensagem de sistema passa direto (só as funções do banco criam; a RLS barra o app)
+-- * chat só dos admins: quem não é admin recebe so_admins_enviam. Quem não é membro não
+--   recebe erro aqui; a RLS recusa logo depois
+-- * arquivo fora do Avisos: o app não escolhe quantos precisam baixar, o banco conta os
+--   membros menos o autor. No Avisos e no texto, não há contagem (nulo)
+create function public.antes_de_inserir_mensagem()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    chat_so_admins boolean;
+    e_admin boolean;
+    e_membro boolean;
+    tipo_do_chat text;
+begin
+    if new.tipo = 'sistema' then
+        return new;
+    end if;
+
+    select c.so_admins_enviam, c.tipo into chat_so_admins, tipo_do_chat
+    from public.chats c where c.id = new.chat_id;
+
+    select true, m.admin into e_membro, e_admin
+    from public.chat_membros m
+    where m.chat_id = new.chat_id and m.user_id = new.autor_id;
+
+    if coalesce(e_membro, false) and coalesce(chat_so_admins, false) and not coalesce(e_admin, false) then
+        raise exception 'so_admins_enviam';
+    end if;
+
+    if new.tipo in ('imagem', 'video', 'audio') and tipo_do_chat is distinct from 'avisos' then
+        new.destinatarios := (
+            select count(*)::int from public.chat_membros m
+            where m.chat_id = new.chat_id and m.user_id <> new.autor_id
+        );
+    else
+        new.destinatarios := null;
+    end if;
+
+    return new;
+end;
+$$;
+
+create trigger mensagens_antes_de_inserir
+before insert on public.mensagens
+for each row execute function public.antes_de_inserir_mensagem();
+
+-- função interna: só o gatilho chama
+revoke execute on function public.antes_de_inserir_mensagem() from public, anon, authenticated;
