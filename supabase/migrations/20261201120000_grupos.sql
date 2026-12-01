@@ -30,7 +30,7 @@ alter table public.chats
     drop constraint chats_par_em_ordem,
     add constraint chats_par_ou_nome check (
         (tipo = 'direto' and user_a is not null and user_b is not null and user_a < user_b and nome is null)
-        or (tipo <> 'direto' and user_a is null and user_b is null and length(trim(nome)) > 0 and char_length(nome) <= 60)
+        or (tipo <> 'direto' and user_a is null and user_b is null and nome is not null and length(trim(nome)) > 0 and char_length(nome) <= 60)
     );
 
 -- só pode haver um chat Avisos

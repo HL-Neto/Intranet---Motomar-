@@ -72,3 +72,8 @@ test("mensagem de texto fica sem contagem", async () => {
     const [m] = await banco.admin("select destinatarios, baixados from public.mensagens where chat_id = $1 and tipo = 'texto'", [chat]);
     assert.deepEqual(m, { destinatarios: null, baixados: 0 });
 });
+
+test("grupo sem nome é recusado pelo banco", async () => {
+    const erro = await banco.capturarErro(() => banco.admin("insert into public.chats (tipo) values ('grupo')"));
+    assert.match(erro, /chats_par_ou_nome/);
+});
