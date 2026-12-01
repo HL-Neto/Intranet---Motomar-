@@ -27,20 +27,50 @@ export type Database = {
                 Row: {
                     created_at: string;
                     id: string;
-                    user_a: string;
-                    user_b: string;
+                    nome: string | null;
+                    so_admins_enviam: boolean;
+                    tipo: string;
+                    user_a: string | null;
+                    user_b: string | null;
                 };
                 Insert: {
                     created_at?: string;
                     id?: string;
-                    user_a: string;
-                    user_b: string;
+                    nome?: string | null;
+                    so_admins_enviam?: boolean;
+                    tipo?: string;
+                    user_a?: string | null;
+                    user_b?: string | null;
                 };
                 Update: {
                     created_at?: string;
                     id?: string;
-                    user_a?: string;
-                    user_b?: string;
+                    nome?: string | null;
+                    so_admins_enviam?: boolean;
+                    tipo?: string;
+                    user_a?: string | null;
+                    user_b?: string | null;
+                };
+                Relationships: [];
+            };
+            chat_membros: {
+                Row: {
+                    admin: boolean;
+                    chat_id: string;
+                    entrou_em: string;
+                    user_id: string;
+                };
+                Insert: {
+                    admin?: boolean;
+                    chat_id: string;
+                    entrou_em?: string;
+                    user_id: string;
+                };
+                Update: {
+                    admin?: boolean;
+                    chat_id?: string;
+                    entrou_em?: string;
+                    user_id?: string;
                 };
                 Relationships: [];
             };
@@ -65,6 +95,32 @@ export type Database = {
                 };
                 Relationships: [];
             };
+            downloads: {
+                Row: {
+                    baixado_em: string;
+                    mensagem_id: string;
+                    user_id: string;
+                };
+                Insert: {
+                    baixado_em?: string;
+                    mensagem_id: string;
+                    user_id: string;
+                };
+                Update: {
+                    baixado_em?: string;
+                    mensagem_id?: string;
+                    user_id?: string;
+                };
+                Relationships: [
+                    {
+                        foreignKeyName: "downloads_mensagem_id_fkey";
+                        columns: ["mensagem_id"];
+                        isOneToOne: false;
+                        referencedRelation: "mensagens";
+                        referencedColumns: ["id"];
+                    },
+                ];
+            };
             mensagens: {
                 Row: {
                     arquivo_mime: string | null;
@@ -74,7 +130,9 @@ export type Database = {
                     autor_id: string;
                     baixado_em: string | null;
                     chat_id: string;
+                    baixados: number;
                     created_at: string;
+                    destinatarios: number | null;
                     expirado_em: string | null;
                     id: string;
                     texto: string | null;
@@ -87,8 +145,10 @@ export type Database = {
                     arquivo_tamanho?: number | null;
                     autor_id?: string;
                     baixado_em?: string | null;
+                    baixados?: number;
                     chat_id: string;
                     created_at?: string;
+                    destinatarios?: number | null;
                     expirado_em?: string | null;
                     id?: string;
                     texto?: string | null;
@@ -101,8 +161,10 @@ export type Database = {
                     arquivo_tamanho?: number | null;
                     autor_id?: string;
                     baixado_em?: string | null;
+                    baixados?: number;
                     chat_id?: string;
                     created_at?: string;
+                    destinatarios?: number | null;
                     expirado_em?: string | null;
                     id?: string;
                     texto?: string | null;
@@ -151,21 +213,48 @@ export type Database = {
                 Args: { id_contato: string };
                 Returns: string;
             };
+            adicionar_membros: {
+                Args: { id_chat: string; membros: string[] };
+                Returns: undefined;
+            };
             adicionar_contato: {
                 Args: { email_contato: string };
                 Returns: string;
             };
             arquivos_vencidos: {
                 Args: never;
-                Returns: { caminho: string; mensagem_id: string | null }[];
+                Returns: { caminho: string; mensagem_id: string; motivo: string }[];
             };
             confirmar_download: {
                 Args: { id_mensagem: string };
+                Returns: boolean;
+            };
+            criar_grupo: {
+                Args: { nome_do_grupo: string; membros: string[] };
+                Returns: string;
+            };
+            definir_admin: {
+                Args: { id_chat: string; usuario: string; e_admin: boolean };
+                Returns: undefined;
+            };
+            definir_so_admins_enviam: {
+                Args: { id_chat: string; ligado: boolean };
                 Returns: undefined;
             };
             info_chat: {
                 Args: { id_chat: string };
                 Returns: { e_contato: boolean; email: string | null; login: string | null; outro_id: string }[];
+            };
+            info_grupo: {
+                Args: { id_chat: string };
+                Returns: {
+                    membros: number;
+                    nome: string;
+                    responsavel: string | null;
+                    so_admins_enviam: boolean;
+                    sou_admin: boolean;
+                    tipo: string;
+                }[];
             };
             listar_contatos: {
                 Args: never;
@@ -178,12 +267,40 @@ export type Database = {
                     e_contato: boolean;
                     email: string | null;
                     login: string | null;
-                    outro_id: string;
+                    nome: string | null;
+                    outro_id: string | null;
+                    tipo: string;
                     ultima_em: string;
                 }[];
             };
+            listar_membros: {
+                Args: { id_chat: string };
+                Returns: {
+                    admin: boolean;
+                    email: string | null;
+                    entrou_em: string;
+                    login: string | null;
+                    user_id: string;
+                }[];
+            };
+            marcar_arquivos_baixados: {
+                Args: { ids: string[] };
+                Returns: undefined;
+            };
             marcar_arquivos_expirados: {
                 Args: { ids: string[] };
+                Returns: undefined;
+            };
+            remover_membro: {
+                Args: { id_chat: string; usuario: string };
+                Returns: undefined;
+            };
+            renomear_grupo: {
+                Args: { id_chat: string; novo_nome: string };
+                Returns: undefined;
+            };
+            sair_do_grupo: {
+                Args: { id_chat: string };
                 Returns: undefined;
             };
         };

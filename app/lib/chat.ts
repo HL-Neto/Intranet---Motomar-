@@ -2,31 +2,45 @@
 //
 // Regras dos arquivos (imagem, vídeo, áudio):
 //   * quem recebe só vê o arquivo depois de baixar para o computador (pasta Downloads)
-//   * ao baixar, o arquivo é apagado do servidor
-//   * se ninguém baixar em 30 horas, o servidor apaga sozinho; aí só reenviando
+//   * em chat a dois, ao baixar o arquivo é apagado do servidor; em grupo, só quando todos os destinatários baixam
+//   * se não baixarem em 30 horas, o servidor apaga sozinho; aí só reenviando
+//   * no Avisos o arquivo fica 6 meses e pode ser visto sem baixar
 //   * nada fica guardado no navegador: depois de fechar a página, o arquivo está só no computador
 import { falha, sucesso, type Resultado } from "./erros";
 import { getSupabaseBrowserClient } from "./supabase/browser-client";
+import { horasAte, prazoDoArquivo } from "./prazos";
 import type { Database, Tables } from "./supabase/database.types";
 
 // ===== Tipos =====
 
-export type TipoMensagem = "texto" | "imagem" | "video" | "audio";
-export type TipoArquivo = Exclude<TipoMensagem, "texto">;
+// "sistema" é o aviso automático do grupo ("Fulano entrou"): não tem arquivo
+export type TipoMensagem = "texto" | "imagem" | "video" | "audio" | "sistema";
+export type TipoArquivo = "imagem" | "video" | "audio";
 
-// Uma mensagem como vem do banco, mas com "tipo" restrito aos quatro valores possíveis
-export type Mensagem = Omit<Tables<"mensagens">, "tipo"> & { tipo: TipoMensagem };
+// Os tipos de conversa do banco, e o modo de tela de cada um (setor funciona como grupo)
+export type TipoChat = "direto" | "grupo" | "setor" | "avisos";
+export type ModoDaConversa = "direto" | "grupo" | "avisos";
+
+export function modoDe(tipo: TipoChat): ModoDaConversa {
+    if (tipo === "direto") return "direto";
+    if (tipo === "avisos") return "avisos";
+    return "grupo";
+}
+
+// Uma mensagem como vem do banco, mas com "tipo" restrito aos cinco valores possíveis.
+// meu_download_em: quando EU baixei (vem da tabela downloads; não vem pelo tempo real)
+export type Mensagem = Omit<Tables<"mensagens">, "tipo"> & { tipo: TipoMensagem; meu_download_em?: string | null };
 
 // A outra pessoa do chat (função info_chat do banco)
 export type Outro = Database["public"]["Functions"]["info_chat"]["Returns"][number];
 
 // Uma linha da lista de conversas (função listar_conversas do banco)
-export type ItemConversa = Database["public"]["Functions"]["listar_conversas"]["Returns"][number];
+export type ItemConversa = Omit<Database["public"]["Functions"]["listar_conversas"]["Returns"][number], "tipo"> & { tipo: TipoChat };
 
 // Situação do arquivo de uma mensagem
 //   disponivel = está no servidor esperando o destinatário baixar
-//   baixado    = o destinatário baixou (saiu do servidor)
-//   expirado   = passou de 30 horas sem ninguém baixar (saiu do servidor)
+//   baixado    = baixaram (saiu do servidor)
+//   expirado   = passou do prazo sem baixarem (saiu do servidor)
 export type EstadoDoArquivo = "disponivel" | "baixado" | "expirado";
 
 // ===== Regras =====
@@ -34,11 +48,8 @@ export type EstadoDoArquivo = "disponivel" | "baixado" | "expirado";
 export const BUCKET = "chat-arquivos";
 export const MENSAGENS_POR_VEZ = 50;
 export const LIMITE_DO_ARQUIVO = 50 * 1024 * 1024; // 50 MB, o mesmo limite do bucket
-export const HORAS_PARA_BAIXAR = 30;              // o mesmo prazo do banco
 
-const UMA_HORA = 60 * 60 * 1000;
-
-// O banco devolve "tipo" como texto qualquer; aqui dizemos ao TypeScript que é um dos quatro
+// O banco devolve "tipo" como texto qualquer; aqui dizemos ao TypeScript que é um dos cinco
 function comoMensagem(linha: Tables<"mensagens">): Mensagem {
     return linha as Mensagem;
 }
@@ -47,7 +58,7 @@ function comoMensagem(linha: Tables<"mensagens">): Mensagem {
 
 export async function listarConversas(): Promise<Resultado<ItemConversa[]>> {
     const { data, error } = await getSupabaseBrowserClient().rpc("listar_conversas");
-    return error ? falha(error) : sucesso(data);
+    return error ? falha(error) : sucesso(data as ItemConversa[]);
 }
 
 // ===== Mensagens =====
@@ -58,7 +69,7 @@ export async function buscarMensagens(chatId: string, antesDe?: string): Promise
 
     let consulta = getSupabaseBrowserClient()
         .from("mensagens")
-        .select("*")
+        .select("*, downloads(baixado_em)")
         .eq("chat_id", chatId)
         .order("created_at", { ascending: false })
         .limit(MENSAGENS_POR_VEZ);
@@ -68,7 +79,13 @@ export async function buscarMensagens(chatId: string, antesDe?: string): Promise
     }
 
     const { data, error } = await consulta;
-    return error ? falha(error) : sucesso(data.map(comoMensagem));
+    if (error) return falha(error);
+
+    // A regra de acesso de downloads só devolve a minha linha: se existe, eu já baixei
+    return sucesso(data.map(({ downloads, ...linha }) => ({
+        ...comoMensagem(linha),
+        meu_download_em: downloads[0]?.baixado_em ?? null,
+    })));
 
 }
 
@@ -133,8 +150,9 @@ export async function enviarArquivo(chatId: string, arquivo: File): Promise<Resu
 
 // ===== Arquivos: baixar e tirar do servidor =====
 
-// Busca o arquivo no servidor. O Storage só entrega para quem é do chat e dentro das 30 horas.
-export async function baixarArquivo(mensagem: Mensagem): Promise<Resultado<Blob>> {
+// Busca o arquivo no servidor. O Storage só entrega para quem é do chat e dentro do prazo.
+// noAvisos: no Avisos o arquivo dura 6 meses, então "o prazo acabou" não serve de explicação.
+export async function baixarArquivo(mensagem: Mensagem, noAvisos = false): Promise<Resultado<Blob>> {
 
     if (!mensagem.arquivo_path) {
         return falha("Este arquivo não está mais no servidor.");
@@ -143,30 +161,45 @@ export async function baixarArquivo(mensagem: Mensagem): Promise<Resultado<Blob>
     const { data, error } = await getSupabaseBrowserClient().storage.from(BUCKET).download(mensagem.arquivo_path);
 
     if (error || !data) {
-        return falha(estaVencido(mensagem) ? "O prazo para baixar acabou." : "Não foi possível baixar. Tente de novo.");
+        return falha(estaVencido(mensagem, noAvisos) ? "O prazo para baixar acabou." : "Não foi possível baixar. Tente de novo.");
     }
 
     return sucesso(new Blob([data], { type: mensagem.arquivo_mime ?? data.type }));
 
 }
 
-// O destinatário já salvou o arquivo: apaga do servidor e marca a mensagem como baixada.
-// Se der errado, o arquivo fica no servidor até a limpeza das 30 horas.
-export async function concluirDownload(mensagem: Mensagem): Promise<Resultado<null>> {
-
-    if (!mensagem.arquivo_path) {
-        return sucesso(null);
-    }
+// O destinatário já salvou o arquivo. O banco registra o download e diz se TODOS já baixaram;
+// só então o arquivo sai do servidor (em chat a dois, quem recebe é um só, então sai na hora).
+// Se a limpeza falhar, ainda devolvemos sucesso: a limpeza de hora em hora termina o serviço.
+export async function concluirDownload(mensagem: Mensagem): Promise<Resultado<{ todosBaixaram: boolean }>> {
 
     const supabase = getSupabaseBrowserClient();
 
-    const remocao = await supabase.storage.from(BUCKET).remove([mensagem.arquivo_path]);
-    if (remocao.error) {
-        return falha(remocao.error);
+    const { data: todosBaixaram, error } = await supabase.rpc("confirmar_download", { id_mensagem: mensagem.id });
+    if (error) {
+        return falha(error);
     }
 
-    const { error } = await supabase.rpc("confirmar_download", { id_mensagem: mensagem.id });
-    return error ? falha(error) : sucesso(null);
+    if (todosBaixaram && mensagem.arquivo_path) {
+        const remocao = await supabase.storage.from(BUCKET).remove([mensagem.arquivo_path]);
+        if (!remocao.error) {
+            await supabase.rpc("marcar_arquivos_baixados", { ids: [mensagem.id] });
+        }
+    }
+
+    return sucesso({ todosBaixaram });
+
+}
+
+// Link de 1 hora para ver o arquivo sem baixar (o Avisos mostra o arquivo direto na conversa)
+export async function linkDoArquivo(mensagem: Mensagem): Promise<Resultado<string>> {
+
+    if (!mensagem.arquivo_path) {
+        return falha("Este arquivo não está mais no servidor.");
+    }
+
+    const { data, error } = await getSupabaseBrowserClient().storage.from(BUCKET).createSignedUrl(mensagem.arquivo_path, 3600);
+    return error ? falha(error) : sucesso(data.signedUrl);
 
 }
 
@@ -185,20 +218,24 @@ export function salvarNoComputador(arquivo: Blob, nome: string) {
 
 // ===== Situação do arquivo =====
 
-export function estaVencido(mensagem: Mensagem, agora = Date.now()): boolean {
-    return agora - Date.parse(mensagem.created_at) >= HORAS_PARA_BAIXAR * UMA_HORA;
+export function estaVencido(mensagem: Mensagem, noAvisos = false, agora = Date.now()): boolean {
+    return agora >= prazoDoArquivo(mensagem.created_at, noAvisos);
 }
 
-export function estadoDoArquivo(mensagem: Mensagem, agora = Date.now()): EstadoDoArquivo {
+export function estadoDoArquivo(mensagem: Mensagem, noAvisos = false, agora = Date.now()): EstadoDoArquivo {
     if (mensagem.baixado_em) return "baixado";
-    if (mensagem.expirado_em || !mensagem.arquivo_path || estaVencido(mensagem, agora)) return "expirado";
+    if (mensagem.expirado_em || !mensagem.arquivo_path || estaVencido(mensagem, noAvisos, agora)) return "expirado";
     return "disponivel";
 }
 
 // Quantas horas faltam para o prazo acabar (arredondado para cima: "falta menos de 1 h" vira 1)
 export function horasRestantes(mensagem: Mensagem, agora = Date.now()): number {
-    const fim = Date.parse(mensagem.created_at) + HORAS_PARA_BAIXAR * UMA_HORA;
-    return Math.max(0, Math.ceil((fim - agora) / UMA_HORA));
+    return horasAte(prazoDoArquivo(mensagem.created_at, false), agora);
+}
+
+// Até quando o arquivo do Avisos fica disponível, como dd/mm/aaaa
+export function disponivelAte(mensagem: Mensagem): string {
+    return new Date(prazoDoArquivo(mensagem.created_at, true)).toLocaleDateString("pt-BR");
 }
 
 // ===== Tempo real =====
@@ -245,7 +282,7 @@ export function tipoDoArquivo(mime: string): TipoArquivo | null {
 }
 
 export function rotuloDoTipo(tipo: TipoMensagem): string {
-    const rotulos: Record<TipoMensagem, string> = { texto: "Texto", imagem: "Imagem", video: "Vídeo", audio: "Áudio" };
+    const rotulos: Record<TipoMensagem, string> = { texto: "Texto", imagem: "Imagem", video: "Vídeo", audio: "Áudio", sistema: "Mensagem do grupo" };
     return rotulos[tipo];
 }
 

@@ -30,6 +30,16 @@ const frases: Record<string, string> = {
     mensagem_nao_encontrada: "Essa mensagem não existe mais.",
     voce_enviou: "Você enviou este arquivo; só quem recebe precisa baixar.",
     sem_arquivo: "Essa mensagem não tem arquivo.",
+    nao_e_membro: "Você não faz parte deste grupo.",
+    nao_e_admin: "Só admins do grupo podem fazer isso.",
+    so_admins_enviam: "Só admins podem enviar mensagens neste grupo.",
+    ultimo_admin: "O grupo precisa de pelo menos um admin.",
+    operacao_no_avisos: "O grupo de Avisos não pode ser alterado pelo app.",
+    nome_vazio: "Dê um nome ao grupo.",
+    nome_longo: "O nome do grupo pode ter até 60 caracteres.",
+    grupo_sem_membros: "Escolha pelo menos uma pessoa para o grupo.",
+    nao_e_grupo: "Essa conversa não é um grupo.",
+    remover_voce: "Para sair do grupo, use \"sair do grupo\".",
 };
 
 export function textoDoErro(codigo: string): string {
