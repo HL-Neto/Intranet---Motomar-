@@ -78,3 +78,28 @@ test("arquivo no Avisos não tem contagem de destinatários", async () => {
         values ($1, 'imagem', $2, 'cartaz.jpg') returning destinatarios, baixados`, [avisos, `${avisos}/cartaz`]);
     assert.deepEqual(m, { destinatarios: null, baixados: 0 });
 });
+
+test("funções de grupo recusam o Avisos, até para a responsável", async () => {
+    const chamadas = [
+        ["select public.adicionar_membros($1, $2)", [avisos, [CARLA]]],
+        ["select public.remover_membro($1, $2)", [avisos, BRUNO]],
+        ["select public.definir_admin($1, $2, true)", [avisos, BRUNO]],
+        ["select public.renomear_grupo($1, 'Outro')", [avisos]],
+        ["select public.definir_so_admins_enviam($1, false)", [avisos]],
+        ["select public.sair_do_grupo($1)", [avisos]],
+    ];
+    for (const [sql, args] of chamadas) {
+        assert.equal(await banco.erroComo(ANA, sql, args), "operacao_no_avisos", sql);
+    }
+});
+
+test("dados do Avisos: a responsável e quantos são", async () => {
+    const [info] = await banco.como(BRUNO, "select * from public.info_grupo($1)", [avisos]);
+    assert.deepEqual(info, { tipo: "avisos", nome: "Avisos", sou_admin: false, so_admins_enviam: true, membros: 4, responsavel: "ana" });
+});
+
+test("sem responsável, os dados do Avisos trazem responsável vazio", async () => {
+    const novo = await criarBanco();
+    const [{ id }] = await novo.admin("select id from public.chats where tipo = 'avisos'");
+    assert.equal((await novo.como(BRUNO, "select responsavel from public.info_grupo($1)", [id]))[0].responsavel, null);
+});

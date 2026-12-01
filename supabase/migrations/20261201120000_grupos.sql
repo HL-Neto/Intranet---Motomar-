@@ -431,3 +431,430 @@ for each row execute function public.antes_de_inserir_mensagem();
 
 -- função interna: só o gatilho chama
 revoke execute on function public.antes_de_inserir_mensagem() from public, anon, authenticated;
+
+
+-- =====================================================================
+-- 3) GRUPOS LIVRES E SETORES
+-- =====================================================================
+-- Funcionam como os grupos do WhatsApp: qualquer um cria um grupo e vira o admin; os admins
+-- cuidam dos membros e do nome. O setor é um grupo criado pelo painel, com um supervisor admin.
+-- Toda mudança deixa uma mensagem de sistema no chat ("ana adicionou carla").
+-- Erros: nao_logado, nao_e_membro, nao_e_admin, nao_e_grupo, operacao_no_avisos, nome_vazio,
+-- nome_longo, grupo_sem_membros, remover_voce, ultimo_admin, usuario_nao_encontrado.
+
+
+-- ===== funções internas =====
+
+-- o nome que aparece para os outros: login, senão e-mail, senão "Sem nome" (igual ao app)
+create function public.nome_de(usuario uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select coalesce(
+        (select coalesce(nullif(p.login, ''), nullif(p.email, '')) from public.perfis p where p.id = usuario),
+        'Sem nome'
+    );
+$$;
+
+-- grava o aviso automático no chat; o autor é quem fez a ação
+create function public.registrar_no_grupo(id_chat uuid, autor uuid, texto text)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+    insert into public.mensagens (chat_id, autor_id, tipo, texto)
+    values (id_chat, autor, 'sistema', texto);
+$$;
+
+-- confere que sou membro de um grupo ou setor e devolve a minha linha de chat_membros.
+-- Trava a linha do chat: duas saídas ao mesmo tempo esperam uma pela outra e o grupo nunca
+-- fica sem admin.
+create function public.exigir_membro_de_grupo(id_chat uuid)
+returns public.chat_membros
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    eu uuid := auth.uid();
+    tipo_do_chat text;
+    minha public.chat_membros;
+begin
+    if eu is null then
+        raise exception 'nao_logado';
+    end if;
+
+    select c.tipo into tipo_do_chat from public.chats c where c.id = id_chat for update;
+
+    select * into minha from public.chat_membros m where m.chat_id = id_chat and m.user_id = eu;
+    -- chat que não existe e chat de que não faço parte têm a mesma resposta: não revela nada
+    if not found then
+        raise exception 'nao_e_membro';
+    end if;
+
+    -- o Avisos e o chat a dois têm regras próprias: estas funções não valem para eles
+    if tipo_do_chat = 'avisos' then
+        raise exception 'operacao_no_avisos';
+    end if;
+    if tipo_do_chat = 'direto' then
+        raise exception 'nao_e_grupo';
+    end if;
+
+    return minha;
+end;
+$$;
+
+-- o mesmo, e ainda exige que eu seja admin
+create function public.exigir_admin_de_grupo(id_chat uuid)
+returns public.chat_membros
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    minha public.chat_membros;
+begin
+    minha := public.exigir_membro_de_grupo(id_chat);
+    if not minha.admin then
+        raise exception 'nao_e_admin';
+    end if;
+    return minha;
+end;
+$$;
+
+revoke execute on function public.nome_de(uuid) from public, anon, authenticated;
+revoke execute on function public.registrar_no_grupo(uuid, uuid, text) from public, anon, authenticated;
+revoke execute on function public.exigir_membro_de_grupo(uuid) from public, anon, authenticated;
+revoke execute on function public.exigir_admin_de_grupo(uuid) from public, anon, authenticated;
+
+
+-- ===== criar =====
+
+create function public.criar_grupo(nome_do_grupo text, membros uuid[])
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    eu uuid := auth.uid();
+    nome_limpo text := trim(nome_do_grupo);
+    outros uuid[];
+    id_novo uuid;
+begin
+    if eu is null then
+        raise exception 'nao_logado';
+    end if;
+    if nome_limpo is null or nome_limpo = '' then
+        raise exception 'nome_vazio';
+    end if;
+    if char_length(nome_limpo) > 60 then
+        raise exception 'nome_longo';
+    end if;
+
+    -- só entra quem existe, sem repetir e sem contar a mim mesmo
+    select array_agg(p.id) into outros
+    from public.perfis p
+    where p.id = any(membros) and p.id <> eu;
+    if outros is null then
+        raise exception 'grupo_sem_membros';
+    end if;
+
+    insert into public.chats (tipo, nome) values ('grupo', nome_limpo) returning id into id_novo;
+
+    insert into public.chat_membros (chat_id, user_id, admin) values (id_novo, eu, true);
+    insert into public.chat_membros (chat_id, user_id)
+    select id_novo, u from unnest(outros) as u;
+
+    perform public.registrar_no_grupo(id_novo, eu, public.nome_de(eu) || ' criou o grupo "' || nome_limpo || '"');
+    return id_novo;
+end;
+$$;
+
+
+-- ===== administrar =====
+
+create function public.adicionar_membros(id_chat uuid, membros uuid[])
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    eu uuid := auth.uid();
+    nomes text;
+begin
+    perform public.exigir_admin_de_grupo(id_chat);
+
+    -- quem já é membro fica de fora (on conflict); quem saiu antes entra de novo com data nova
+    with novos as (
+        insert into public.chat_membros (chat_id, user_id)
+        select id_chat, p.id from public.perfis p where p.id = any(membros)
+        on conflict do nothing
+        returning user_id
+    )
+    select string_agg(public.nome_de(n.user_id), ', ' order by public.nome_de(n.user_id)) into nomes
+    from novos n;
+
+    -- ninguém entrou: nada a registrar
+    if nomes is not null then
+        perform public.registrar_no_grupo(id_chat, eu, public.nome_de(eu) || ' adicionou ' || nomes);
+    end if;
+end;
+$$;
+
+create function public.remover_membro(id_chat uuid, usuario uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    eu uuid := auth.uid();
+begin
+    perform public.exigir_admin_de_grupo(id_chat);
+
+    -- para sair, existe sair_do_grupo (que cuida de passar o admin adiante)
+    if usuario = eu then
+        raise exception 'remover_voce';
+    end if;
+
+    delete from public.chat_membros m where m.chat_id = id_chat and m.user_id = usuario;
+    -- quem não estava no grupo: não é erro e não deixa mensagem
+    if found then
+        perform public.registrar_no_grupo(id_chat, eu, public.nome_de(eu) || ' removeu ' || public.nome_de(usuario));
+    end if;
+end;
+$$;
+
+create function public.sair_do_grupo(id_chat uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    eu uuid := auth.uid();
+    promovido uuid;
+begin
+    perform public.exigir_membro_de_grupo(id_chat);
+
+    delete from public.chat_membros m where m.chat_id = id_chat and m.user_id = eu;
+
+    -- o último a sair apaga o grupo (mensagens e downloads vão junto, em cascata)
+    if not exists (select 1 from public.chat_membros m where m.chat_id = id_chat) then
+        delete from public.chats c where c.id = id_chat;
+        return;
+    end if;
+
+    perform public.registrar_no_grupo(id_chat, eu, public.nome_de(eu) || ' saiu');
+
+    -- grupo sem admin: o membro mais antigo assume (empate: menor user_id)
+    if not exists (select 1 from public.chat_membros m where m.chat_id = id_chat and m.admin) then
+        update public.chat_membros set admin = true
+        where chat_id = id_chat
+          and user_id = (
+              select m.user_id from public.chat_membros m
+              where m.chat_id = id_chat
+              order by m.entrou_em, m.user_id
+              limit 1
+          )
+        returning user_id into promovido;
+
+        perform public.registrar_no_grupo(id_chat, promovido, public.nome_de(promovido) || ' agora é admin');
+    end if;
+end;
+$$;
+
+create function public.definir_admin(id_chat uuid, usuario uuid, e_admin boolean)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    eu uuid := auth.uid();
+    alvo public.chat_membros;
+begin
+    perform public.exigir_admin_de_grupo(id_chat);
+
+    select * into alvo from public.chat_membros m where m.chat_id = id_chat and m.user_id = usuario;
+    -- não é membro, ou já está como pedido: nada a fazer
+    if not found or e_admin is null or alvo.admin = e_admin then
+        return;
+    end if;
+
+    -- o grupo nunca fica sem admin
+    if not e_admin and (select count(*) from public.chat_membros m where m.chat_id = id_chat and m.admin) = 1 then
+        raise exception 'ultimo_admin';
+    end if;
+
+    update public.chat_membros m set admin = e_admin where m.chat_id = id_chat and m.user_id = usuario;
+
+    if e_admin then
+        perform public.registrar_no_grupo(id_chat, eu, public.nome_de(eu) || ' tornou ' || public.nome_de(usuario) || ' admin');
+    elsif usuario = eu then
+        perform public.registrar_no_grupo(id_chat, eu, public.nome_de(eu) || ' deixou de ser admin');
+    else
+        perform public.registrar_no_grupo(id_chat, eu, public.nome_de(eu) || ' tirou o admin de ' || public.nome_de(usuario));
+    end if;
+end;
+$$;
+
+create function public.renomear_grupo(id_chat uuid, novo_nome text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    eu uuid := auth.uid();
+    nome_limpo text := trim(novo_nome);
+begin
+    perform public.exigir_admin_de_grupo(id_chat);
+
+    if nome_limpo is null or nome_limpo = '' then
+        raise exception 'nome_vazio';
+    end if;
+    if char_length(nome_limpo) > 60 then
+        raise exception 'nome_longo';
+    end if;
+
+    -- mesmo nome: nada a fazer (e nada a registrar)
+    update public.chats c set nome = nome_limpo
+    where c.id = id_chat and c.nome is distinct from nome_limpo;
+    if found then
+        perform public.registrar_no_grupo(id_chat, eu, public.nome_de(eu) || ' mudou o nome do grupo para "' || nome_limpo || '"');
+    end if;
+end;
+$$;
+
+create function public.definir_so_admins_enviam(id_chat uuid, ligado boolean)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    eu uuid := auth.uid();
+begin
+    perform public.exigir_admin_de_grupo(id_chat);
+
+    -- mesmo valor: nada a fazer (e nada a registrar)
+    update public.chats c set so_admins_enviam = ligado
+    where c.id = id_chat and c.so_admins_enviam is distinct from ligado and ligado is not null;
+    if found then
+        perform public.registrar_no_grupo(
+            id_chat, eu,
+            public.nome_de(eu) || case when ligado then ' ligou' else ' desligou' end || ' "só admins enviam"'
+        );
+    end if;
+end;
+$$;
+
+
+-- ===== ler =====
+
+-- dados do chat para a tela: só quem é membro vê, e o chat a dois fica de fora.
+-- responsavel só existe no Avisos: é o admin (o mais antigo, se por acaso houver mais de um)
+create function public.info_grupo(id_chat uuid)
+returns table (tipo text, nome text, sou_admin boolean, so_admins_enviam boolean, membros int, responsavel text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select c.tipo,
+           c.nome,
+           eu.admin,
+           c.so_admins_enviam,
+           (select count(*)::int from public.chat_membros m where m.chat_id = c.id),
+           case when c.tipo = 'avisos' then (
+               select public.nome_de(a.user_id) from public.chat_membros a
+               where a.chat_id = c.id and a.admin
+               order by a.entrou_em, a.user_id
+               limit 1
+           ) end
+    from public.chats c
+    join public.chat_membros eu on eu.chat_id = c.id and eu.user_id = (select auth.uid())
+    where c.id = id_chat
+      and c.tipo <> 'direto';
+$$;
+
+-- quem está no chat: admins primeiro, depois por ordem de entrada. Só para quem é membro.
+create function public.listar_membros(id_chat uuid)
+returns table (user_id uuid, login text, email text, admin boolean, entrou_em timestamptz)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select m.user_id, p.login, p.email, m.admin, m.entrou_em
+    from public.chat_membros m
+    left join public.perfis p on p.id = m.user_id
+    where m.chat_id = id_chat
+      and public.sou_membro(id_chat)
+    order by m.admin desc, m.entrou_em, m.user_id;
+$$;
+
+
+-- ===== setor (só o painel) =====
+-- Chamada pelo SQL Editor. O supervisor vira o admin; depois o setor funciona como grupo.
+create function public.criar_setor(nome_do_setor text, supervisor uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    nome_limpo text := trim(nome_do_setor);
+    id_novo uuid;
+begin
+    if nome_limpo is null or nome_limpo = '' then
+        raise exception 'nome_vazio';
+    end if;
+    if char_length(nome_limpo) > 60 then
+        raise exception 'nome_longo';
+    end if;
+    if supervisor is null or not exists (select 1 from public.perfis p where p.id = supervisor) then
+        raise exception 'usuario_nao_encontrado';
+    end if;
+
+    insert into public.chats (tipo, nome) values ('setor', nome_limpo) returning id into id_novo;
+    insert into public.chat_membros (chat_id, user_id, admin) values (id_novo, supervisor, true);
+
+    perform public.registrar_no_grupo(
+        id_novo, supervisor,
+        'Setor "' || nome_limpo || '" criado com ' || public.nome_de(supervisor) || ' como admin'
+    );
+    return id_novo;
+end;
+$$;
+
+
+-- ===== quem pode chamar =====
+revoke execute on function public.criar_grupo(text, uuid[]) from public, anon;
+revoke execute on function public.adicionar_membros(uuid, uuid[]) from public, anon;
+revoke execute on function public.remover_membro(uuid, uuid) from public, anon;
+revoke execute on function public.sair_do_grupo(uuid) from public, anon;
+revoke execute on function public.definir_admin(uuid, uuid, boolean) from public, anon;
+revoke execute on function public.renomear_grupo(uuid, text) from public, anon;
+revoke execute on function public.definir_so_admins_enviam(uuid, boolean) from public, anon;
+revoke execute on function public.info_grupo(uuid) from public, anon;
+revoke execute on function public.listar_membros(uuid) from public, anon;
+grant execute on function public.criar_grupo(text, uuid[]) to authenticated;
+grant execute on function public.adicionar_membros(uuid, uuid[]) to authenticated;
+grant execute on function public.remover_membro(uuid, uuid) to authenticated;
+grant execute on function public.sair_do_grupo(uuid) to authenticated;
+grant execute on function public.definir_admin(uuid, uuid, boolean) to authenticated;
+grant execute on function public.renomear_grupo(uuid, text) to authenticated;
+grant execute on function public.definir_so_admins_enviam(uuid, boolean) to authenticated;
+grant execute on function public.info_grupo(uuid) to authenticated;
+grant execute on function public.listar_membros(uuid) to authenticated;
+
+-- função do painel: o app não chama
+revoke execute on function public.criar_setor(text, uuid) from public, anon, authenticated;
