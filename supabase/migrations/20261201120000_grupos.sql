@@ -459,6 +459,27 @@ as $$
     );
 $$;
 
+-- a regra do nome de grupo e de setor, num lugar só: sem espaços nas pontas, não vazio, até 60
+-- caracteres (o mesmo limite da tabela chats). Devolve o nome já limpo.
+create function public.limpar_nome_de_grupo(texto_bruto text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    limpo text := trim(texto_bruto);
+begin
+    if limpo is null or limpo = '' then
+        raise exception 'nome_vazio';
+    end if;
+    if char_length(limpo) > 60 then
+        raise exception 'nome_longo';
+    end if;
+    return limpo;
+end;
+$$;
+
 -- grava o aviso automático no chat; o autor é quem fez a ação
 create function public.registrar_no_grupo(id_chat uuid, autor uuid, texto text)
 returns void
@@ -527,6 +548,7 @@ end;
 $$;
 
 revoke execute on function public.nome_de(uuid) from public, anon, authenticated;
+revoke execute on function public.limpar_nome_de_grupo(text) from public, anon, authenticated;
 revoke execute on function public.registrar_no_grupo(uuid, uuid, text) from public, anon, authenticated;
 revoke execute on function public.exigir_membro_de_grupo(uuid) from public, anon, authenticated;
 revoke execute on function public.exigir_admin_de_grupo(uuid) from public, anon, authenticated;
@@ -542,19 +564,14 @@ set search_path = ''
 as $$
 declare
     eu uuid := auth.uid();
-    nome_limpo text := trim(nome_do_grupo);
+    nome_limpo text;
     outros uuid[];
     id_novo uuid;
 begin
     if eu is null then
         raise exception 'nao_logado';
     end if;
-    if nome_limpo is null or nome_limpo = '' then
-        raise exception 'nome_vazio';
-    end if;
-    if char_length(nome_limpo) > 60 then
-        raise exception 'nome_longo';
-    end if;
+    nome_limpo := public.limpar_nome_de_grupo(nome_do_grupo);
 
     -- só entra quem existe, sem repetir e sem contar a mim mesmo
     select array_agg(p.id) into outros
@@ -713,16 +730,11 @@ set search_path = ''
 as $$
 declare
     eu uuid := auth.uid();
-    nome_limpo text := trim(novo_nome);
+    nome_limpo text;
 begin
     perform public.exigir_admin_de_grupo(id_chat);
 
-    if nome_limpo is null or nome_limpo = '' then
-        raise exception 'nome_vazio';
-    end if;
-    if char_length(nome_limpo) > 60 then
-        raise exception 'nome_longo';
-    end if;
+    nome_limpo := public.limpar_nome_de_grupo(novo_nome);
 
     -- mesmo nome: nada a fazer (e nada a registrar)
     update public.chats c set nome = nome_limpo
@@ -811,15 +823,9 @@ security definer
 set search_path = ''
 as $$
 declare
-    nome_limpo text := trim(nome_do_setor);
+    nome_limpo text := public.limpar_nome_de_grupo(nome_do_setor);
     id_novo uuid;
 begin
-    if nome_limpo is null or nome_limpo = '' then
-        raise exception 'nome_vazio';
-    end if;
-    if char_length(nome_limpo) > 60 then
-        raise exception 'nome_longo';
-    end if;
     if supervisor is null or not exists (select 1 from public.perfis p where p.id = supervisor) then
         raise exception 'usuario_nao_encontrado';
     end if;
