@@ -6,7 +6,7 @@
 // Para quem enviou e para quem recebe é igual:
 //   disponível -> mostra a mídia, o botão "baixar" (só salva uma cópia) e até quando fica
 //   senão      -> "Arquivo removido por ser antigo."
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import styles from "./chat.module.css";
 import Previa from "./Previa";
 import {
@@ -36,13 +36,19 @@ export default function ArquivoDoAvisos({ mensagem, aoCarregarMidia }: Props) {
     const nome = mensagem.arquivo_nome ?? "arquivo";
     const disponivel = estadoDoArquivo(mensagem, true) === "disponivel";
 
-    // Busca o link de 1 hora ao montar (e de novo quando a mensagem muda ou a mídia pede outro)
+    // Sempre a versão mais nova da mensagem, sem fazer o efeito rodar de novo a cada atualização dela
+    const mensagemRef = useRef(mensagem);
+    mensagemRef.current = mensagem;
+
+    // Busca o link de 1 hora ao montar (e de novo se for outra mensagem, se o arquivo sair do servidor
+    // ou se a mídia pedir outro). Uma atualização da mesma mensagem não busca link novo,
+    // senão a imagem recarregaria e o vídeo pararia.
     useEffect(() => {
         if (!disponivel) return;
 
         let ativo = true;   // vira false se o balão sair da tela ou a mensagem mudar antes da resposta
 
-        linkDoArquivo(mensagem).then((resultado) => {
+        linkDoArquivo(mensagemRef.current).then((resultado) => {
             if (!ativo) return;
             if (resultado.ok) {
                 setLink(resultado.dados);
@@ -53,7 +59,7 @@ export default function ArquivoDoAvisos({ mensagem, aoCarregarMidia }: Props) {
         });
 
         return () => { ativo = false; };
-    }, [mensagem, disponivel, tentativa]);
+    }, [mensagem.id, mensagem.arquivo_path, disponivel, tentativa]);
 
     // O link de 1 hora pode ter vencido: busca outro uma vez; no segundo erro desiste, sem repetir
     function aoFalharMidia() {
