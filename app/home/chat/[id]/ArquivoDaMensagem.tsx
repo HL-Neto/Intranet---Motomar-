@@ -5,14 +5,18 @@
 // Quem RECEBE:
 //   disponível -> vê só o nome, o tamanho e o prazo; para ver, precisa baixar.
 //                 Ao baixar: vai para a pasta Downloads, aparece aqui e sai do servidor.
-//   baixado    -> está no computador onde foi baixado
+//   baixado    -> está no computador onde foi baixado (no grupo, cada um baixa o seu)
 //   expirado   -> passou de 30 horas; só se quem enviou reenviar
 //
 // Quem ENVIA:
 //   logo depois de enviar -> vê o arquivo (já está no computador dele)
-//   depois                -> vê a situação: aguardando, baixado ou expirado (com "reenviar")
+//   depois, a dois        -> aguardando, baixado ou expirado (com "reenviar")
+//   depois, em grupo      -> "N de M baixaram", "Todos baixaram" ou expirado (com "reenviar")
+//
+// O arquivo do Avisos é outro caso: ver ArquivoDoAvisos.
 import { useEffect, useRef, useState } from "react";
 import styles from "./chat.module.css";
+import Previa from "./Previa";
 import {
     baixarArquivo,
     dataEHora,
@@ -23,18 +27,21 @@ import {
     tamanho,
     type Mensagem,
 } from "../../../lib/chat";
+import { andamentoDoEnvio } from "../../../lib/textos";
 
 type Props = {
     mensagem: Mensagem;
     minha: boolean;
-    nomeDoOutro: string;
+    modo: "direto" | "grupo";
+    nomeDoAutor: string;                  // quem enviou (para "peça para ... reenviar")
+    nomeDoDestinatario: string | null;    // só no chat a dois
     arquivoEnviado?: File;
     aoCarregarMidia: () => void;
     aoConcluirDownload: (mensagem: Mensagem) => Promise<void>;
     aoReenviar: (arquivo: File) => void;
 };
 
-export default function ArquivoDaMensagem({ mensagem, minha, nomeDoOutro, arquivoEnviado, aoCarregarMidia, aoConcluirDownload, aoReenviar }: Props) {
+export default function ArquivoDaMensagem({ mensagem, minha, modo, nomeDoAutor, nomeDoDestinatario, arquivoEnviado, aoCarregarMidia, aoConcluirDownload, aoReenviar }: Props) {
 
     // O arquivo que baixei agora (só na memória, até fechar ou recarregar a página)
     const [baixadoAgora, setBaixadoAgora] = useState<Blob | null>(null);
@@ -93,6 +100,12 @@ export default function ArquivoDaMensagem({ mensagem, minha, nomeDoOutro, arquiv
                 Salvo na pasta Downloads. <a href={endereco} download={nome} className={styles.salvar}>salvar de novo</a>
             </p>
         );
+    } else if (!minha && (mensagem.meu_download_em || (modo === "direto" && estado === "baixado"))) {
+        situacao = (
+            <p className={styles.situacao}>
+                Você baixou em {dataEHora((mensagem.meu_download_em ?? mensagem.baixado_em)!)}. Está na pasta Downloads do computador onde baixou.
+            </p>
+        );
     } else if (!minha && estado === "disponivel") {
         situacao = (
             <>
@@ -102,24 +115,28 @@ export default function ArquivoDaMensagem({ mensagem, minha, nomeDoOutro, arquiv
                 <p className={styles.situacao}>Disponível por mais {horasRestantes(mensagem)} h</p>
             </>
         );
-    } else if (!minha && estado === "baixado") {
-        situacao = (
-            <p className={styles.situacao}>
-                Você baixou em {dataEHora(mensagem.baixado_em!)}. Está na pasta Downloads do computador onde baixou.
-            </p>
-        );
     } else if (!minha) {
         situacao = (
-            <p className={styles.situacao}>O prazo de 30 horas acabou sem o download. Peça para {nomeDoOutro} reenviar.</p>
+            <p className={styles.situacao}>O prazo de 30 horas acabou sem o download. Peça para {nomeDoAutor} reenviar.</p>
         );
     } else if (estado === "disponivel") {
-        situacao = <p className={styles.situacao}>Aguardando {nomeDoOutro} baixar · {horasRestantes(mensagem)} h restantes</p>;
+        situacao = (
+            <p className={styles.situacao}>
+                {modo === "grupo"
+                    ? andamentoDoEnvio(mensagem.baixados ?? 0, mensagem.destinatarios ?? 0, horasRestantes(mensagem))
+                    : `Aguardando ${nomeDoDestinatario} baixar · ${horasRestantes(mensagem)} h restantes`}
+            </p>
+        );
     } else if (estado === "baixado") {
-        situacao = <p className={styles.situacao}>{nomeDoOutro} baixou em {dataEHora(mensagem.baixado_em!)}</p>;
+        situacao = (
+            <p className={styles.situacao}>
+                {modo === "grupo" ? "Todos baixaram" : `${nomeDoDestinatario} baixou em ${dataEHora(mensagem.baixado_em!)}`}
+            </p>
+        );
     } else {
         situacao = (
             <>
-                <p className={styles.situacao}>{nomeDoOutro} não baixou em 30 horas e o arquivo foi apagado.</p>
+                <p className={styles.situacao}>{modo === "grupo" ? "Nem todos baixaram" : `${nomeDoDestinatario} não baixou`} em 30 horas e o arquivo foi apagado.</p>
                 <button type="button" className={styles.baixar} onClick={() => reenvioRef.current?.click()}>
                     reenviar
                 </button>
@@ -148,14 +165,6 @@ export default function ArquivoDaMensagem({ mensagem, minha, nomeDoOutro, arquiv
         </div>
     );
 
-}
-
-
-// Mostra imagem, vídeo ou áudio a partir de um endereço temporário
-function Previa({ tipo, endereco, nome, aoCarregar }: { tipo: Mensagem["tipo"]; endereco: string; nome: string; aoCarregar: () => void }) {
-    if (tipo === "imagem") return <img src={endereco} alt={nome} className={styles.midia} onLoad={aoCarregar} />;
-    if (tipo === "video") return <video src={endereco} controls className={styles.midia} onLoadedMetadata={aoCarregar} />;
-    return <audio src={endereco} controls className={styles.audio} />;
 }
 
 

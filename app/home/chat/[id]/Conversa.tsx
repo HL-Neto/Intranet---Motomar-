@@ -115,7 +115,13 @@ export default function Conversa({ chatId, meuId, dados }: Props) {
             return;
         }
 
-        chat.atualizar({ ...mensagem, arquivo_path: null, baixado_em: new Date().toISOString() });
+        // Sempre: o meu download. Só quando todos baixaram: o arquivo saiu do servidor
+        const agora = new Date().toISOString();
+        chat.atualizar(
+            resultado.dados.todosBaixaram
+                ? { ...mensagem, meu_download_em: agora, arquivo_path: null, baixado_em: agora }
+                : { ...mensagem, meu_download_em: agora }
+        );
 
     }
 
