@@ -7,8 +7,16 @@ import { useEffect, useState } from "react";
 import styles from "./home.module.css";
 import { listarConversas, ouvirTodasAsConversas, type ItemConversa } from "../lib/chat";
 import { adicionarContato, nomeDe } from "../lib/contatos";
+import NovoGrupo from "./NovoGrupo";
 
-export default function Conversas() {
+// O que aparece embaixo do nome nas conversas que não são entre duas pessoas
+const LEGENDA: Record<string, string> = {
+    grupo: "grupo",
+    setor: "setor",
+    avisos: "avisos da empresa",
+};
+
+export default function Conversas({ meuId }: { meuId: string }) {
 
     const [conversas, setConversas] = useState<ItemConversa[]>([]);
     const [carregando, setCarregando] = useState(true);
@@ -73,6 +81,8 @@ export default function Conversas() {
 
             <h2 id="titulo-conversas">conversas</h2>
 
+            <NovoGrupo meuId={meuId} />
+
             {erro && <p className={styles.erro} role="alert">{erro}</p>}
 
             {carregando ? (
@@ -82,19 +92,22 @@ export default function Conversas() {
             ) : (
                 <ul className={styles.lista}>
                     {conversas.map((conversa) => {
-                        const nome = nomeDe(conversa);
+                        const direto = conversa.tipo === "direto";
+                        const nome = direto ? nomeDe(conversa) : (conversa.nome ?? "Sem nome");
                         return (
-                            <li key={conversa.chat_id}>
+                            <li key={conversa.chat_id} className={conversa.tipo === "avisos" ? styles.fixo : undefined}>
                                 <Link href={`/home/chat/${conversa.chat_id}`} className={styles.abrirConversa}>
                                     <span className={styles.avatar} aria-hidden="true">{nome.charAt(0).toUpperCase()}</span>
                                     <span className={styles.dados}>
                                         <span className={styles.nome}>{nome}</span>
-                                        {conversa.e_contato
-                                            ? <span className={styles.email}>{conversa.email}</span>
-                                            : <span className={styles.naoContato}>Não está nos seus contatos</span>}
+                                        {!direto
+                                            ? <span className={styles.email}>{LEGENDA[conversa.tipo]}</span>
+                                            : conversa.e_contato
+                                                ? <span className={styles.email}>{conversa.email}</span>
+                                                : <span className={styles.naoContato}>Não está nos seus contatos</span>}
                                     </span>
                                 </Link>
-                                {!conversa.e_contato && (
+                                {direto && !conversa.e_contato && (
                                     <button type="button" className={styles.botaoLinha} onClick={() => adicionarAosContatos(conversa)} disabled={adicionando !== null}>
                                         {adicionando === conversa.outro_id ? "adicionando..." : "adicionar aos contatos"}
                                     </button>

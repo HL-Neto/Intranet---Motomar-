@@ -38,7 +38,7 @@ async function Inicio() {
       <VigiaDaSessao meuId={meuId} />
       <h1 className={styles.saudacao}>Olá, {nome}!</h1>
       <Contatos />
-      <Conversas />
+      <Conversas meuId={meuId} />
     </>
   );
 }

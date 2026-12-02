@@ -286,6 +286,71 @@
   color: var(--vermelho);
 }
 
+/* Avisos da empresa: fica no topo e ganha uma faixa vermelha de fixado */
+.fixo {
+  box-shadow: inset 3px 0 0 var(--vermelho);
+  padding-left: 12px;
+}
+
+/* ===== Novo grupo ===== */
+
+.novoGrupo {
+  margin: 4px 0 12px;
+}
+
+.novoGrupo > .painel {
+  margin-top: 12px;
+  background: var(--fundo);
+}
+
+.novoGrupo .botao {
+  margin-top: 16px;
+}
+
+.novoGrupo .botao:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.escolher {
+  margin-top: 16px;
+}
+
+.contador {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--grafite);
+}
+
+/* Muitas pessoas: a lista rola dentro do painel, sem esticar a página */
+.listaRolavel {
+  max-height: 280px;
+  margin-top: 8px;
+  overflow-y: auto;
+}
+
+.listaRolavel li {
+  padding: 0;
+}
+
+.pessoaMarcavel {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 4px;
+  cursor: pointer;
+}
+
+.pessoaMarcavel input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--vermelho);
+}
+
 /* ===== Celular ===== */
 
 @media (max-width: 480px) {
