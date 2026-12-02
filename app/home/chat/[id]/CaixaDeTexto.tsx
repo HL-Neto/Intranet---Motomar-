@@ -6,13 +6,13 @@ import { useRef, useState } from "react";
 import styles from "./chat.module.css";
 
 type Props = {
-    nomeDoOutro: string;
+    destino: string;
     enviando: boolean;
     aoEnviarTexto: (texto: string) => Promise<boolean>;
     aoEnviarArquivo: (arquivo: File) => void;
 };
 
-export default function CaixaDeTexto({ nomeDoOutro, enviando, aoEnviarTexto, aoEnviarArquivo }: Props) {
+export default function CaixaDeTexto({ destino, enviando, aoEnviarTexto, aoEnviarArquivo }: Props) {
 
     const [texto, setTexto] = useState("");
     const arquivoRef = useRef<HTMLInputElement>(null);
@@ -63,7 +63,7 @@ export default function CaixaDeTexto({ nomeDoOutro, enviando, aoEnviarTexto, aoE
                 maxLength={4000}
                 value={texto}
                 onChange={(event) => setTexto(event.target.value)}
-                placeholder={`Mensagem para ${nomeDoOutro}`}
+                placeholder={`Mensagem para ${destino}`}
             />
 
             <button type="submit" className={styles.enviar} disabled={enviando || !texto.trim()}>

@@ -100,9 +100,16 @@
   overflow-wrap: anywhere;
 }
 
+/* resumo de quem está no grupo (nomes), sob o título; .quem .resumo vence o ".quem span" */
+.quem .resumo {
+  font-size: 14px;
+  color: var(--grafite);
+}
+
 /* ===== Botões ===== */
 
 .adicionar,
+.dadosDoGrupo,
 .anteriores,
 .baixar,
 .enviar {
@@ -114,6 +121,7 @@
 }
 
 .adicionar::first-letter,
+.dadosDoGrupo::first-letter,
 .anteriores::first-letter,
 .baixar::first-letter,
 .enviar::first-letter,
@@ -121,7 +129,8 @@
   text-transform: uppercase;
 }
 
-.adicionar {
+.adicionar,
+.dadosDoGrupo {
   flex: none;
   height: 36px;
   margin-left: auto;
@@ -133,12 +142,14 @@
   color: var(--tinta);
 }
 
-.adicionar:hover {
+.adicionar:hover,
+.dadosDoGrupo:hover {
   border-color: var(--tinta);
   background: var(--fundo);
 }
 
 .adicionar:focus-visible,
+.dadosDoGrupo:focus-visible,
 .anteriores:focus-visible,
 .baixar:focus-visible,
 .enviar:focus-visible,
@@ -148,6 +159,7 @@
 }
 
 .adicionar:disabled,
+.dadosDoGrupo:disabled,
 .anteriores:disabled,
 .baixar:disabled,
 .enviar:disabled,
@@ -217,6 +229,16 @@
   border-radius: 18px 18px 6px 18px;
   background: var(--vermelho);
   color: var(--papel);
+}
+
+/* nome de quem escreveu, nos grupos */
+.recebida .autor {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vermelho);
+  overflow-wrap: anywhere;
 }
 
 .texto {
@@ -322,6 +344,30 @@
 
 /* ===== Escrever ===== */
 
+/* aviso do grupo ("Fulano entrou"): centralizado, cinza, sem balão; .lista .sistema vence regras soltas de li */
+.lista .sistema {
+  align-self: center;
+  max-width: 90%;
+  margin: 4px 0;
+  font-size: 13px;
+  text-align: center;
+  color: var(--grafite);
+  overflow-wrap: anywhere;
+}
+
+/* no lugar da caixa de texto quando eu não posso enviar */
+.bloqueado {
+  flex: none;
+  margin: 0;
+  padding: 14px 16px;
+  border-top: 1px solid var(--linha);
+  font-size: 15px;
+  text-align: center;
+  color: var(--grafite);
+  background: var(--papel);
+}
+
+
 .erro {
   flex: none;
   margin: 0;
@@ -417,7 +463,8 @@
   }
 
   /* no celular o botão desce para uma linha só dele */
-  .adicionar {
+  .adicionar,
+  .dadosDoGrupo {
     width: 100%;
     margin-left: 0;
   }

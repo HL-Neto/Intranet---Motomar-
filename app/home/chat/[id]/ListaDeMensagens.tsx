@@ -6,12 +6,15 @@
 import { useLayoutEffect, useRef } from "react";
 import styles from "./chat.module.css";
 import Balao from "./Balao";
-import type { Mensagem } from "../../../lib/chat";
+import type { Mensagem, ModoDaConversa } from "../../../lib/chat";
 
 type Props = {
     mensagens: Mensagem[];
     meuId: string;
-    nomeDoOutro: string;
+    titulo: string;
+    modo: ModoDaConversa;
+    nomes: Record<string, string>;
+    nomeDoDestinatario: string | null;
     carregando: boolean;
     temAnteriores: boolean;
     carregandoAnteriores: boolean;
@@ -23,7 +26,7 @@ type Props = {
 
 export default function ListaDeMensagens(props: Props) {
 
-    const { mensagens, meuId, nomeDoOutro, carregando, temAnteriores, carregandoAnteriores, enviadosAgora } = props;
+    const { mensagens, meuId, titulo, modo, nomes, nomeDoDestinatario, carregando, temAnteriores, carregandoAnteriores, enviadosAgora } = props;
 
     const listaRef = useRef<HTMLDivElement>(null);
 
@@ -61,7 +64,7 @@ export default function ListaDeMensagens(props: Props) {
 
     return (
 
-        <div ref={listaRef} className={styles.mensagens} role="log" aria-label={`Mensagens com ${nomeDoOutro}`}>
+        <div ref={listaRef} className={styles.mensagens} role="log" aria-label={`Mensagens com ${titulo}`}>
 
             {temAnteriores && (
                 <button type="button" className={styles.anteriores} onClick={props.aoCarregarAnteriores} disabled={carregandoAnteriores}>
@@ -72,15 +75,22 @@ export default function ListaDeMensagens(props: Props) {
             {carregando ? (
                 <p className={styles.aviso}>Carregando mensagens...</p>
             ) : mensagens.length === 0 ? (
-                <p className={styles.aviso}>Nenhuma mensagem ainda. Diga oi para {nomeDoOutro}!</p>
+                <p className={styles.aviso}>
+                    {modo === "direto" ? `Nenhuma mensagem ainda. Diga oi para ${titulo}!` : "Nenhuma mensagem ainda."}
+                </p>
             ) : (
                 <ol className={styles.lista}>
-                    {mensagens.map((mensagem) => (
+                    {mensagens.map((mensagem) => mensagem.tipo === "sistema" ? (
+                        // aviso automático do grupo ("Fulano entrou"): centralizado, sem balão e sem hora
+                        <li key={mensagem.id} className={styles.sistema}>{mensagem.texto}</li>
+                    ) : (
                         <Balao
                             key={mensagem.id}
                             mensagem={mensagem}
                             minha={mensagem.autor_id === meuId}
-                            nomeDoOutro={nomeDoOutro}
+                            modo={modo}
+                            nomeDoAutor={nomes[mensagem.autor_id] ?? ""}
+                            nomeDoDestinatario={nomeDoDestinatario}
                             arquivoEnviado={enviadosAgora[mensagem.id]}
                             aoCarregarMidia={aoCarregarMidia}
                             aoConcluirDownload={props.aoConcluirDownload}

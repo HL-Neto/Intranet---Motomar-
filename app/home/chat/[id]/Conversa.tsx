@@ -2,24 +2,37 @@
 
 // A tela do chat. Junta as partes (cabeçalho, lista de mensagens, caixa de texto)
 // e decide o que acontece ao enviar e ao baixar. Quem fala com o banco é o app/lib/chat.ts.
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import styles from "./chat.module.css";
 import Cabecalho from "./Cabecalho";
+import CabecalhoDoGrupo from "./CabecalhoDoGrupo";
 import CaixaDeTexto from "./CaixaDeTexto";
 import ListaDeMensagens from "./ListaDeMensagens";
+import { useGrupo } from "./useGrupo";
 import { useMensagens } from "./useMensagens";
-import { concluirDownload, enviarArquivo, enviarTexto, type Mensagem, type Outro } from "../../../lib/chat";
+import { useNomes } from "./useNomes";
+import { concluirDownload, enviarArquivo, enviarTexto, modoDe, type Mensagem, type ModoDaConversa } from "../../../lib/chat";
 import { nomeDe } from "../../../lib/contatos";
+import { possoEnviar, type DadosDaConversa } from "../../../lib/grupos";
+import { resumoDosMembros } from "../../../lib/textos";
 
 type Props = {
     chatId: string;
     meuId: string;
-    outro: Outro;
+    dados: DadosDaConversa;
 };
 
-export default function Conversa({ chatId, meuId, outro }: Props) {
+export default function Conversa({ chatId, meuId, dados }: Props) {
 
-    const chat = useMensagens(chatId);
+    const router = useRouter();
+
+    // Chat a dois: inicial nulo, o hook não faz nada
+    const { grupo, membros, saiu, recarregar } = useGrupo(chatId, dados.tipo === "grupo" ? dados.grupo : null);
+    const chat = useMensagens(chatId, recarregar);
+
+    // Abre o painel de dados do grupo (a tela do painel vem na Tarefa 10)
+    const [dadosAbertos, setDadosAbertos] = useState(false);
     const [enviando, setEnviando] = useState(false);
     const [erro, setErro] = useState("");
 
@@ -27,7 +40,23 @@ export default function Conversa({ chatId, meuId, outro }: Props) {
     // Fica só na memória; ao recarregar a página, some daqui (o original continua no computador).
     const [enviadosAgora, setEnviadosAgora] = useState<Record<string, File>>({});
 
-    const nomeDoOutro = nomeDe(outro);
+    const modo: ModoDaConversa = dados.tipo === "direto" ? "direto" : modoDe(dados.grupo.tipo);
+
+    // No chat a dois: o nome da outra pessoa. Nos grupos: o nome do grupo (e ninguém em particular como destinatário).
+    const nomeDoDestinatario = dados.tipo === "direto" ? nomeDe(dados.outro) : null;
+    const titulo = dados.tipo === "direto" ? nomeDe(dados.outro) : (grupo ?? dados.grupo).nome;
+
+    // Nomes dos autores das mensagens que não são minhas nem de sistema (no chat a dois não precisa)
+    const nomes = useNomes(
+        dados.tipo === "direto"
+            ? []
+            : chat.mensagens.filter((m) => m.tipo !== "sistema" && m.autor_id !== meuId).map((m) => m.autor_id)
+    );
+
+    // Fui removido do grupo: volta para a home
+    useEffect(() => {
+        if (saiu) router.replace("/home");
+    }, [saiu, router]);
 
 
     // Devolve true se enviou (a caixa de texto só se limpa nesse caso)
@@ -41,6 +70,8 @@ export default function Conversa({ chatId, meuId, outro }: Props) {
         setEnviando(false);
 
         if (!resultado.ok) {
+            // num grupo, o envio pode falhar porque fui removido: relê o grupo antes de mostrar o erro
+            if (dados.tipo === "grupo") await recarregar();
             setErro(resultado.erro);
             return false;
         }
@@ -62,6 +93,7 @@ export default function Conversa({ chatId, meuId, outro }: Props) {
         setEnviando(false);
 
         if (!resultado.ok) {
+            if (dados.tipo === "grupo") await recarregar();
             setErro(resultado.erro);
             return;
         }
@@ -90,16 +122,38 @@ export default function Conversa({ chatId, meuId, outro }: Props) {
 
     const erroNaTela = erro || chat.erro;
 
+    // Resumo do topo: no Avisos só a contagem; nos outros, quem participa (menos eu), por ordem de entrada
+    let resumo = "";
+    if (grupo) {
+        resumo = grupo.tipo === "avisos"
+            ? `${grupo.membros} membros`
+            : resumoDosMembros(
+                membros
+                    .filter((m) => m.user_id !== meuId)
+                    .sort((a, b) => Date.parse(a.entrou_em) - Date.parse(b.entrou_em))
+                    .map(nomeDe)
+            );
+    }
+
+    const posso = dados.tipo === "direto" || (grupo ? possoEnviar(grupo) : false);
+
     return (
 
         <section className={styles.conversa}>
 
-            <Cabecalho outro={outro} aoErrar={setErro} />
+            {dados.tipo === "direto" ? (
+                <Cabecalho outro={dados.outro} aoErrar={setErro} />
+            ) : (
+                grupo && <CabecalhoDoGrupo grupo={grupo} resumo={resumo} aoAbrirDados={() => setDadosAbertos(true)} />
+            )}
 
             <ListaDeMensagens
                 mensagens={chat.mensagens}
                 meuId={meuId}
-                nomeDoOutro={nomeDoOutro}
+                titulo={titulo}
+                modo={modo}
+                nomes={nomes}
+                nomeDoDestinatario={nomeDoDestinatario}
                 carregando={chat.carregando}
                 temAnteriores={chat.temAnteriores}
                 carregandoAnteriores={chat.carregandoAnteriores}
@@ -111,12 +165,20 @@ export default function Conversa({ chatId, meuId, outro }: Props) {
 
             {erroNaTela && <p className={styles.erro} role="alert">{erroNaTela}</p>}
 
-            <CaixaDeTexto
-                nomeDoOutro={nomeDoOutro}
-                enviando={enviando}
-                aoEnviarTexto={aoEnviarTexto}
-                aoEnviarArquivo={aoEnviarArquivo}
-            />
+            {posso ? (
+                <CaixaDeTexto
+                    destino={titulo}
+                    enviando={enviando}
+                    aoEnviarTexto={aoEnviarTexto}
+                    aoEnviarArquivo={aoEnviarArquivo}
+                />
+            ) : (
+                <p className={styles.bloqueado}>
+                    {grupo?.tipo === "avisos"
+                        ? `Só ${grupo.responsavel ?? "o responsável"} envia avisos`
+                        : "Só admins podem enviar mensagens"}
+                </p>
+            )}
 
         </section>
 

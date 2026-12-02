@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { createSupabaseServerClient } from "../../../lib/supabase/server-client";
 import Conversa from "./Conversa";
+import type { DadosDaConversa, InfoGrupo } from "../../../lib/grupos";
 import VigiaDaSessao from "../../VigiaDaSessao";
 import styles from "./chat.module.css";
 
@@ -26,18 +27,30 @@ async function ChatCarregado({ params }: { params: Promise<{ id: string }> }) {
     redirect("/login");
   }
 
-  // Só devolve dados se eu for um dos dois do chat; id inválido ou chat de outros vira 404
-  const { data, error } = await supabase.rpc("info_chat", { id_chat: id });
-  const outro = data?.[0];
+  // Grupo, setor ou Avisos: só devolve linha se eu for membro
+  const { data: dadosDoGrupo, error: erroDoGrupo } = await supabase.rpc("info_grupo", { id_chat: id });
+  const grupo = dadosDoGrupo?.[0];
 
-  if (error || !outro) {
-    notFound();
+  let dados: DadosDaConversa;
+
+  if (!erroDoGrupo && grupo) {
+    dados = { tipo: "grupo", grupo: { ...grupo, tipo: grupo.tipo as InfoGrupo["tipo"] } };
+  } else {
+    // Chat a dois: só devolve dados se eu for um dos dois; id inválido ou chat de outros vira 404
+    const { data, error } = await supabase.rpc("info_chat", { id_chat: id });
+    const outro = data?.[0];
+
+    if (error || !outro) {
+      notFound();
+    }
+
+    dados = { tipo: "direto", outro };
   }
 
   return (
     <>
       <VigiaDaSessao meuId={meuId} />
-      <Conversa chatId={id} meuId={meuId} outro={outro} />
+      <Conversa chatId={id} meuId={meuId} dados={dados} />
     </>
   );
 
