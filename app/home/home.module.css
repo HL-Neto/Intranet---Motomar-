@@ -316,6 +316,15 @@
   margin-top: 16px;
 }
 
+/* o rótulo da busca: mesmo visual do ".painel label", para valer também fora do painel */
+.escolher > label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
 .contador {
   margin: 8px 0 0;
   font-size: 14px;
@@ -333,8 +342,9 @@
   padding: 0;
 }
 
-/* "painel" na frente: precisa vencer o ".painel label" (display block, margem, fonte pequena) */
-.painel .pessoaMarcavel {
+/* "escolher" na frente: vence o ".painel label" (display block, margem, fonte pequena) na home
+   e também funciona fora dela (a lista é usada dentro da conversa, onde não existe .painel) */
+.escolher .pessoaMarcavel {
   display: flex;
   flex: 1;
   align-items: center;
@@ -348,7 +358,7 @@
   cursor: pointer;
 }
 
-.painel .pessoaMarcavel input {
+.escolher .pessoaMarcavel input {
   flex: none;
   width: 20px;
   height: 20px;

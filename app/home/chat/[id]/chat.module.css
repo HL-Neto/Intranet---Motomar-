@@ -112,6 +112,7 @@
 .dadosDoGrupo,
 .anteriores,
 .baixar,
+.acao,
 .enviar {
   font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
   font-weight: 600;
@@ -124,6 +125,7 @@
 .dadosDoGrupo::first-letter,
 .anteriores::first-letter,
 .baixar::first-letter,
+.acao::first-letter,
 .enviar::first-letter,
 .salvar::first-letter {
   text-transform: uppercase;
@@ -153,7 +155,8 @@
 .anteriores:focus-visible,
 .baixar:focus-visible,
 .enviar:focus-visible,
-.anexar:focus-visible {
+.anexar:focus-visible,
+.acao:focus-visible {
   outline: 3px solid var(--vermelho);
   outline-offset: 2px;
 }
@@ -163,9 +166,171 @@
 .anteriores:disabled,
 .baixar:disabled,
 .enviar:disabled,
-.anexar:disabled {
+.anexar:disabled,
+.acao:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+/* ===== Dados do grupo ===== */
+
+.dadosPainel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--fundo);
+}
+
+.acao {
+  min-height: 36px;
+  padding: 4px 14px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--papel);
+  font-size: 16px;
+  color: var(--tinta);
+}
+
+.acao:hover:not(:disabled) {
+  border-color: var(--tinta);
+}
+
+.dadosPainel .acaoPrincipal {
+  border-color: var(--vermelho);
+  background: var(--vermelho);
+  color: #fff;
+}
+
+.dadosPainel .acaoPrincipal:hover:not(:disabled) {
+  background: var(--vermelho-escuro);
+}
+
+.dadosPainel .acaoPerigo {
+  border-color: var(--vermelho);
+  color: var(--vermelho);
+}
+
+.dadosTitulo,
+.dadosSecao {
+  margin: 0;
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.dadosTitulo {
+  font-size: 24px;
+}
+
+.dadosSecao {
+  font-size: 20px;
+}
+
+.dadosTipo,
+.dadosTexto {
+  margin: 0;
+  color: var(--grafite);
+}
+
+.dadosTipo {
+  font-size: 14px;
+}
+
+.dadosErro {
+  margin: 0;
+  font-size: 14px;
+  color: var(--vermelho);
+}
+
+.dadosNome {
+  display: flex;
+  align-self: stretch;
+  gap: 8px;
+}
+
+.dadosNome input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--papel);
+  font: inherit;
+  font-size: 16px; /* 16px evita o zoom automático no iPhone */
+  color: var(--tinta);
+}
+
+.dadosNome input:focus-visible {
+  outline: 3px solid var(--vermelho);
+  outline-offset: 1px;
+}
+
+.membros {
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.membro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--linha);
+}
+
+.membroNome {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.membroAcoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.selo {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--preto);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--papel);
+}
+
+.adicionarMembros {
+  align-self: stretch;
+}
+
+.chave {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.chave input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--vermelho);
+}
+
+.sair {
+  margin-top: 8px;
 }
 
 /* ===== Mensagens ===== */

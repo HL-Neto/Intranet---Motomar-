@@ -8,6 +8,7 @@ import styles from "./chat.module.css";
 import Cabecalho from "./Cabecalho";
 import CabecalhoDoGrupo from "./CabecalhoDoGrupo";
 import CaixaDeTexto from "./CaixaDeTexto";
+import DadosDoGrupo from "./DadosDoGrupo";
 import ListaDeMensagens from "./ListaDeMensagens";
 import { useGrupo } from "./useGrupo";
 import { useMensagens } from "./useMensagens";
@@ -31,7 +32,7 @@ export default function Conversa({ chatId, meuId, dados }: Props) {
     const { grupo, membros, saiu, recarregar } = useGrupo(chatId, dados.tipo === "grupo" ? dados.grupo : null);
     const chat = useMensagens(chatId, recarregar);
 
-    // Abre o painel de dados do grupo (a tela do painel vem na Tarefa 10)
+    // Painel de dados do grupo: quando aberto, ocupa o lugar da lista de mensagens
     const [dadosAbertos, setDadosAbertos] = useState(false);
     const [enviando, setEnviando] = useState(false);
     const [erro, setErro] = useState("");
@@ -153,25 +154,36 @@ export default function Conversa({ chatId, meuId, dados }: Props) {
                 grupo && <CabecalhoDoGrupo grupo={grupo} resumo={resumo} aoAbrirDados={() => setDadosAbertos(true)} />
             )}
 
-            <ListaDeMensagens
-                mensagens={chat.mensagens}
-                meuId={meuId}
-                titulo={titulo}
-                modo={modo}
-                nomes={nomes}
-                nomeDoDestinatario={nomeDoDestinatario}
-                carregando={chat.carregando}
-                temAnteriores={chat.temAnteriores}
-                carregandoAnteriores={chat.carregandoAnteriores}
-                enviadosAgora={enviadosAgora}
-                aoCarregarAnteriores={chat.carregarAnteriores}
-                aoConcluirDownload={aoConcluirDownload}
-                aoReenviar={aoEnviarArquivo}
-            />
+            {dadosAbertos && grupo ? (
+                <DadosDoGrupo
+                    chatId={chatId}
+                    meuId={meuId}
+                    grupo={grupo}
+                    membros={membros}
+                    aoMudar={recarregar}
+                    aoFechar={() => setDadosAbertos(false)}
+                />
+            ) : (
+                <ListaDeMensagens
+                    mensagens={chat.mensagens}
+                    meuId={meuId}
+                    titulo={titulo}
+                    modo={modo}
+                    nomes={nomes}
+                    nomeDoDestinatario={nomeDoDestinatario}
+                    carregando={chat.carregando}
+                    temAnteriores={chat.temAnteriores}
+                    carregandoAnteriores={chat.carregandoAnteriores}
+                    enviadosAgora={enviadosAgora}
+                    aoCarregarAnteriores={chat.carregarAnteriores}
+                    aoConcluirDownload={aoConcluirDownload}
+                    aoReenviar={aoEnviarArquivo}
+                />
+            )}
 
-            {erroNaTela && <p className={styles.erro} role="alert">{erroNaTela}</p>}
+            {!dadosAbertos && erroNaTela && <p className={styles.erro} role="alert">{erroNaTela}</p>}
 
-            {posso ? (
+            {dadosAbertos ? null : posso ? (
                 <CaixaDeTexto
                     destino={titulo}
                     enviando={enviando}
