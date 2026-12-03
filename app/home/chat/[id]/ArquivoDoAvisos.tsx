@@ -8,15 +8,14 @@
 //   senão      -> "Arquivo removido por ser antigo."
 import { useEffect, useRef, useState } from "react";
 import styles from "./chat.module.css";
+import InfoDoArquivo from "./InfoDoArquivo";
 import Previa from "./Previa";
 import {
     baixarArquivo,
     disponivelAte,
     estadoDoArquivo,
     linkDoArquivo,
-    rotuloDoTipo,
     salvarNoComputador,
-    tamanho,
     type Mensagem,
 } from "../../../lib/chat";
 
@@ -102,10 +101,7 @@ export default function ArquivoDoAvisos({ mensagem, aoCarregarMidia }: Props) {
             {link && !semLink ? (
                 <Previa tipo={mensagem.tipo} endereco={link} nome={nome} aoCarregar={aoCarregarMidia} aoFalhar={aoFalharMidia} />
             ) : (
-                <p className={styles.arquivoInfo}>
-                    <strong>{nome}</strong>
-                    <span>{rotuloDoTipo(mensagem.tipo)} · {tamanho(mensagem.arquivo_tamanho)}</span>
-                </p>
+                <InfoDoArquivo tipo={mensagem.tipo} nome={nome} bytes={mensagem.arquivo_tamanho} />
             )}
             {semLink && <p className={styles.situacao}>Não foi possível mostrar o arquivo agora.</p>}
             <button type="button" className={styles.baixar} onClick={baixar} disabled={baixando}>

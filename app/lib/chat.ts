@@ -61,6 +61,13 @@ export async function listarConversas(): Promise<Resultado<ItemConversa[]>> {
     return error ? falha(error) : sucesso(data as ItemConversa[]);
 }
 
+// Marca a conversa como lida até "ate": a data da mensagem mais nova que a tela mostrou.
+// (Não "agora": uma mensagem que chegou depois e ainda não apareceu continuaria não lida.)
+export async function marcarComoLida(chatId: string, ate: string): Promise<Resultado<null>> {
+    const { error } = await getSupabaseBrowserClient().rpc("marcar_como_lida", { id_chat: chatId, ate });
+    return error ? falha(error) : sucesso(null);
+}
+
 // ===== Mensagens =====
 
 // As mais recentes; com "antesDe", as que vêm antes dessa data (para "carregar anteriores").

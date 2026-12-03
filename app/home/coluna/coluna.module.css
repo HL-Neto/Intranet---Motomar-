@@ -1,0 +1,433 @@
+/* =========================================================
+   Coluna da esquerda — lista de conversas
+   Estrutura: .barra > .topo (marca, botões) + .busca + .filtros + .rolagem (.conversas)
+   Os painéis (nova conversa, novo contato, novo grupo) deslizam por cima de .barra.
+   As cores vêm de moldura.module.css.
+   ========================================================= */
+
+.barra {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.escondido {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ===== Faixa preta ===== */
+
+.topo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: var(--faixa);
+  padding: 0 8px 0 18px;
+  box-sizing: border-box;
+  background: var(--preto);
+  color: #fff;
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+/* Bolinha vermelha antes do nome, como um selo de notificação (igual ao topo de antes) */
+.marca::before {
+  content: "";
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--vermelho);
+}
+
+.acoesDoTopo {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.botaoIcone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.botaoIcone:hover,
+.botaoIcone[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.botaoIcone:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+/* ===== Menu ⋮ ===== */
+
+.menuCaixa {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  min-width: 230px;
+  max-width: 300px;
+  padding: 6px 0;
+  border-radius: 10px;
+  background: var(--papel);
+  box-shadow: 0 8px 28px rgba(22, 24, 28, 0.22), 0 1px 3px rgba(22, 24, 28, 0.12);
+  color: var(--tinta);
+  animation: aparecer 0.12s ease-out both;
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+.menuConta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 16px 12px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--linha);
+}
+
+.menuNome {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.menuEmail {
+  font-size: 14px;
+  color: var(--grafite);
+  overflow-wrap: anywhere;
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 16px;
+  border: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem svg {
+  color: var(--grafite);
+}
+
+.menuItem:hover,
+.menuItem:focus-visible {
+  background: var(--fundo);
+  outline: none;
+}
+
+/* ===== Busca e filtros ===== */
+
+.busca {
+  flex: none;
+  padding: 10px 12px 6px;
+}
+
+.campoBusca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--fundo);
+  color: var(--grafite);
+  transition: box-shadow 0.15s, background 0.15s;
+}
+
+.campoBusca:focus-within {
+  background: var(--papel);
+  box-shadow: 0 0 0 2px var(--vermelho);
+}
+
+.campoBusca input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 16px; /* 16px evita o zoom automático no iPhone */
+  color: var(--tinta);
+  outline: none;
+}
+
+.campoBusca input::placeholder {
+  color: var(--grafite);
+}
+
+.filtros {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 12px 10px;
+}
+
+.filtro {
+  height: 32px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: var(--fundo);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--grafite);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.filtro:hover {
+  background: var(--realce);
+}
+
+.filtro[aria-pressed="true"] {
+  background: var(--vermelho-claro);
+  color: var(--vermelho-escuro);
+}
+
+.filtro:focus-visible {
+  outline: 2px solid var(--vermelho);
+  outline-offset: 2px;
+}
+
+/* ===== Lista ===== */
+
+.rolagem {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.aviso,
+.erro {
+  margin: 0;
+  padding: 24px 20px;
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--grafite);
+}
+
+.erro {
+  color: var(--vermelho);
+}
+
+.conversas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.conversa {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 0 14px;
+  color: inherit;
+  text-decoration: none;
+  transition: background 0.12s;
+}
+
+.conversa:hover {
+  background: var(--fundo);
+}
+
+.conversa[aria-current="page"] {
+  background: var(--realce);
+}
+
+.conversa:focus-visible {
+  outline: 2px solid var(--vermelho);
+  outline-offset: -2px;
+}
+
+/* A linha separadora começa depois do avatar, como nos apps de conversa */
+.corpo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 10px 0;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--linha);
+}
+
+.conversas li:last-child .corpo {
+  border-bottom: none;
+}
+
+.linhaDeCima,
+.linhaDeBaixo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.nome {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 16.5px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hora {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--grafite);
+}
+
+.previa {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14.5px;
+  color: var(--grafite);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fixado {
+  display: inline-flex;
+  flex: none;
+  color: var(--grafite);
+}
+
+.contador {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--vermelho);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  color: #fff;
+}
+
+.comNaoLidas .nome {
+  font-weight: 600;
+}
+
+.comNaoLidas .hora {
+  font-weight: 600;
+  color: var(--vermelho);
+}
+
+.comNaoLidas .previa {
+  color: var(--tinta);
+}
+
+/* ===== Esqueleto enquanto a sessão carrega ===== */
+
+.esqueleto {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.esqueleto li {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  grid-template-rows: 14px 12px;
+  column-gap: 14px;
+  row-gap: 10px;
+  align-items: center;
+  padding: 14px;
+}
+
+.esqueleto li::before {
+  content: "";
+  grid-row: 1 / 3;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--realce);
+}
+
+.esqueleto span {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--realce);
+  animation: pulsar 1.2s ease-in-out infinite alternate;
+}
+
+.esqueleto span:last-child {
+  width: 70%;
+}
+
+@keyframes pulsar {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu,
+  .esqueleto span {
+    animation: none;
+  }
+}

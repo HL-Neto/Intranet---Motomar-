@@ -121,6 +121,25 @@ export type Database = {
                     },
                 ];
             };
+            // até onde cada um leu cada conversa: o app não lê nem escreve direto (só marcar_como_lida)
+            leituras: {
+                Row: {
+                    chat_id: string;
+                    lida_ate: string;
+                    user_id: string;
+                };
+                Insert: {
+                    chat_id: string;
+                    lida_ate: string;
+                    user_id: string;
+                };
+                Update: {
+                    chat_id?: string;
+                    lida_ate?: string;
+                    user_id?: string;
+                };
+                Relationships: [];
+            };
             mensagens: {
                 Row: {
                     arquivo_mime: string | null;
@@ -271,6 +290,11 @@ export type Database = {
                     outro_id: string | null;
                     tipo: string;
                     ultima_em: string;
+                    ultima_tipo: string | null;
+                    ultima_texto: string | null;
+                    ultima_minha: boolean;
+                    ultima_autor: string | null;
+                    nao_lidas: number;
                 }[];
             };
             listar_membros: {
@@ -289,6 +313,10 @@ export type Database = {
             };
             marcar_arquivos_expirados: {
                 Args: { ids: string[] };
+                Returns: undefined;
+            };
+            marcar_como_lida: {
+                Args: { id_chat: string; ate: string };
                 Returns: undefined;
             };
             remover_membro: {

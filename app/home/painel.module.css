@@ -1,0 +1,425 @@
+/* =========================================================
+   Painéis — o que desliza por cima da lista (nova conversa, novo contato, novo grupo)
+   e o painel de dados ao lado da conversa.
+   Estrutura: .painel > .cabecalho (botão + título) + .corpo (rolável)
+   As cores vêm de moldura.module.css.
+   ========================================================= */
+
+.painel {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--fundo);
+  animation: entrarDaEsquerda 0.18s ease-out both;
+}
+
+/* o painel de dados entra pela direita */
+.daDireita {
+  animation-name: entrarDaDireita;
+}
+
+@keyframes entrarDaEsquerda {
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+}
+
+@keyframes entrarDaDireita {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+
+.escondido {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ===== Cabeçalho preto ===== */
+
+.cabecalho {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  height: var(--faixa);
+  padding: 0 16px 0 8px;
+  box-sizing: border-box;
+  background: var(--preto);
+  color: #fff;
+}
+
+.cabecalho h2 {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.botaoIcone {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.botaoIcone:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.botaoIcone:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+/* ===== Corpo ===== */
+
+.corpo {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Bloco branco dentro do corpo cinza (como as seções dos apps de conversa) */
+.secao {
+  padding: 16px 20px;
+  margin-bottom: 10px;
+  background: var(--papel);
+}
+
+.secao:last-child {
+  margin-bottom: 0;
+}
+
+.tituloDaSecao {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--vermelho-escuro);
+}
+
+.texto {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.textoFraco {
+  margin: 0;
+  font-size: 14px;
+  color: var(--grafite);
+  overflow-wrap: anywhere;
+}
+
+.aviso {
+  margin: 0;
+  padding: 20px;
+  font-size: 15px;
+  color: var(--grafite);
+  text-align: center;
+}
+
+.erro,
+.ok {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.erro {
+  color: var(--vermelho);
+}
+
+.ok {
+  color: var(--verde);
+}
+
+/* ===== Campos ===== */
+
+.rotulo {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--grafite);
+}
+
+.campo {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: none;
+  border-bottom: 2px solid var(--borda);
+  border-radius: 6px 6px 0 0;
+  background: var(--fundo);
+  font: inherit;
+  font-size: 16px; /* 16px evita o zoom automático no iPhone */
+  color: var(--tinta);
+  outline: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.campo:focus {
+  border-bottom-color: var(--vermelho);
+  background: #fff;
+}
+
+.contadorDeLetras {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--grafite);
+  text-align: right;
+}
+
+/* Campo de busca dentro de painel: o mesmo jeito da busca da lista */
+.busca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  margin: 10px 12px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--papel);
+  color: var(--grafite);
+}
+
+.busca:focus-within {
+  box-shadow: 0 0 0 2px var(--vermelho);
+}
+
+.busca input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+  color: var(--tinta);
+  outline: none;
+}
+
+/* ===== Botões ===== */
+
+.botao,
+.botaoSecundario,
+.botaoPerigo {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.botao {
+  border: none;
+  background: var(--vermelho);
+  color: #fff;
+}
+
+.botao:hover:not(:disabled) {
+  background: var(--vermelho-escuro);
+}
+
+.botaoSecundario {
+  border: 1px solid var(--borda);
+  background: var(--papel);
+  color: var(--tinta);
+}
+
+.botaoSecundario:hover:not(:disabled) {
+  border-color: var(--tinta);
+}
+
+.botaoPerigo {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--vermelho);
+}
+
+.botaoPerigo:hover:not(:disabled) {
+  background: var(--vermelho-claro);
+}
+
+.botao:focus-visible,
+.botaoSecundario:focus-visible,
+.botaoPerigo:focus-visible,
+.linha:focus-visible,
+.botaoRedondo:focus-visible {
+  outline: 2px solid var(--vermelho);
+  outline-offset: 2px;
+}
+
+.botao:disabled,
+.botaoSecundario:disabled,
+.botaoPerigo:disabled,
+.linha:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Botão redondo vermelho no pé do painel (seguir, criar) */
+.botaoRedondo {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--vermelho);
+  box-shadow: 0 4px 14px rgba(177, 27, 27, 0.35);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.15s;
+}
+
+.botaoRedondo:hover:not(:disabled) {
+  background: var(--vermelho-escuro);
+}
+
+.botaoRedondo:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.botaoRedondo:disabled {
+  background: var(--borda);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* ===== Listas de pessoas e linhas de ação ===== */
+
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--papel);
+}
+
+/* Uma linha clicável: ícone/avatar à esquerda, nome e detalhe à direita */
+.linha {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 68px;
+  padding: 8px 16px;
+  box-sizing: border-box;
+  border: none;
+  background: var(--papel);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.linha:hover:not(:disabled) {
+  background: var(--fundo);
+}
+
+/* Círculo vermelho do ícone das linhas de ação (novo grupo, novo contato) */
+.iconeDaLinha {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--vermelho);
+  color: #fff;
+}
+
+.dados {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.nome {
+  font-size: 16.5px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.detalhe {
+  font-size: 14px;
+  color: var(--grafite);
+  overflow-wrap: anywhere;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0 0;
+}
+
+.centro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+/* espaço no fim da rolagem para o botão redondo não cobrir o último item */
+.espacoDoBotao {
+  padding-bottom: 96px;
+}
+
+.grupoDeTitulo {
+  margin: 0;
+  padding: 18px 20px 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--vermelho-escuro);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .painel {
+    animation: none;
+  }
+}

@@ -1,0 +1,168 @@
+/* Escolher pessoas (novo grupo e "adicionar membros"): etiquetas, busca, contador e lista com caixinhas */
+
+.escolher {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--papel);
+}
+
+.escondido {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 132px;
+  margin: 0;
+  padding: 12px 14px 4px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 3px 4px 3px 3px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--fundo);
+}
+
+.nomeDaEtiqueta {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tirar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--grafite);
+  cursor: pointer;
+}
+
+.tirar:hover {
+  background: var(--realce);
+  color: var(--tinta);
+}
+
+.tirar:focus-visible {
+  outline: 2px solid var(--vermelho);
+}
+
+.busca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  margin: 10px 12px 0;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--fundo);
+  color: var(--grafite);
+}
+
+.busca:focus-within {
+  background: var(--papel);
+  box-shadow: 0 0 0 2px var(--vermelho);
+}
+
+.busca input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 16px; /* 16px evita o zoom automático no iPhone */
+  color: var(--tinta);
+  outline: none;
+}
+
+.contador {
+  margin: 8px 16px 4px;
+  font-size: 13.5px;
+  color: var(--grafite);
+}
+
+.aviso,
+.erro {
+  margin: 0;
+  padding: 16px;
+  font-size: 15px;
+  color: var(--grafite);
+  text-align: center;
+}
+
+.erro {
+  color: var(--vermelho);
+}
+
+.pessoas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pessoa {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 6px 16px;
+  box-sizing: border-box;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.pessoa:hover {
+  background: var(--fundo);
+}
+
+.dados {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.nome {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.email {
+  font-size: 14px;
+  color: var(--grafite);
+  overflow-wrap: anywhere;
+}
+
+.pessoa input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--vermelho);
+  cursor: pointer;
+}

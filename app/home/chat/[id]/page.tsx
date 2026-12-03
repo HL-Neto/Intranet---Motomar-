@@ -1,15 +1,16 @@
 import { Suspense } from "react";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { createSupabaseServerClient } from "../../../lib/supabase/server-client";
 import Conversa from "./Conversa";
 import type { DadosDaConversa, InfoGrupo } from "../../../lib/grupos";
-import VigiaDaSessao from "../../VigiaDaSessao";
+import { lerSessao } from "../../sessao";
 import styles from "./chat.module.css";
 
-// O id do chat e a sessão só existem na hora do pedido, então tudo carrega dentro do Suspense
+// O id do chat e a sessão só existem na hora do pedido, então tudo carrega dentro do Suspense.
+// data-conversa: no celular, a moldura mostra a conversa (e esconde a lista) enquanto ela existe.
 export default function PaginaChat({ params }: PageProps<"/home/chat/[id]">) {
   return (
-    <Suspense fallback={<p className={styles.aviso}>Carregando conversa...</p>}>
+    <Suspense fallback={<div className={styles.carregandoConversa} data-conversa><p className={styles.aviso}>Carregando conversa...</p></div>}>
       <ChatCarregado params={params} />
     </Suspense>
   );
@@ -18,14 +19,8 @@ export default function PaginaChat({ params }: PageProps<"/home/chat/[id]">) {
 async function ChatCarregado({ params }: { params: Promise<{ id: string }> }) {
 
   const { id } = await params;
+  const { meuId } = await lerSessao();
   const supabase = await createSupabaseServerClient();
-
-  const { data: sessao } = await supabase.auth.getClaims();
-  const meuId = sessao?.claims.sub;
-
-  if (!meuId) {
-    redirect("/login");
-  }
 
   // Grupo, setor ou Avisos: só devolve linha se eu for membro
   const { data: dadosDoGrupo, error: erroDoGrupo } = await supabase.rpc("info_grupo", { id_chat: id });
@@ -47,11 +42,7 @@ async function ChatCarregado({ params }: { params: Promise<{ id: string }> }) {
     dados = { tipo: "direto", outro };
   }
 
-  return (
-    <>
-      <VigiaDaSessao meuId={meuId} />
-      <Conversa chatId={id} meuId={meuId} dados={dados} />
-    </>
-  );
+  // key: trocar de conversa monta tudo de novo (mensagens, rascunho e painel não passam de uma para outra)
+  return <Conversa key={id} chatId={id} meuId={meuId} dados={dados} />;
 
 }

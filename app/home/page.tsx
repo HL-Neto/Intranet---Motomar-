@@ -1,44 +1,26 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
-import { createSupabaseServerClient } from "../lib/supabase/server-client";
-import { nomeDe } from "../lib/contatos";
-import Contatos from "./Contatos";
-import Conversas from "./Conversas";
-import VigiaDaSessao from "./VigiaDaSessao";
+import { lerSessao } from "./sessao";
 import styles from "./home.module.css";
 
-// O topo (layout.tsx) sai pronto na hora; a parte que depende do usuário logado
-// lê os cookies, então carrega dentro do Suspense (exigência do cacheComponents)
+// A tela à direita quando nenhuma conversa está aberta (no celular, /home mostra só a lista).
+// O nome vem da sessão, que lê os cookies: por isso fica dentro do Suspense (exigência do cacheComponents).
 export default function Home() {
   return (
-    <Suspense fallback={<p className={styles.aviso}>Carregando...</p>}>
-      <Inicio />
-    </Suspense>
+    <section className={styles.boasVindas}>
+      <div className={styles.cena} aria-hidden="true">
+        <span className={styles.recebida} />
+        <span className={styles.enviada} />
+      </div>
+      <Suspense fallback={<h1 className={styles.saudacao}>Olá!</h1>}>
+        <Saudacao />
+      </Suspense>
+      <p className={styles.convite}>Escolha uma conversa na lista ou toque em ✎ para começar uma.</p>
+      <p className={styles.rodape}>Arquivos ficam no servidor até serem baixados, por no máximo 30 horas.</p>
+    </section>
   );
 }
 
-async function Inicio() {
-
-  const supabase = await createSupabaseServerClient();
-
-  // getClaims lê quem está logado direto do token, sem chamar o servidor do Supabase
-  const { data: sessao } = await supabase.auth.getClaims();
-  const meuId = sessao?.claims.sub;
-
-  if (!meuId) {
-    redirect("/login");
-  }
-
-  // o nome vem de perfis (que só o painel altera), não do que a pessoa digitou no cadastro
-  const { data: perfil } = await supabase.from("perfis").select("login, email").eq("id", meuId).maybeSingle();
-  const nome = perfil ? nomeDe(perfil) : sessao.claims.email;
-
-  return (
-    <>
-      <VigiaDaSessao meuId={meuId} />
-      <h1 className={styles.saudacao}>Olá, {nome}!</h1>
-      <Contatos />
-      <Conversas meuId={meuId} />
-    </>
-  );
+async function Saudacao() {
+  const { nome } = await lerSessao();
+  return <h1 className={styles.saudacao}>Olá, {nome}!</h1>;
 }

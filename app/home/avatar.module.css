@@ -1,0 +1,44 @@
+/* Círculo com a inicial ou o ícone, antes do nome (lista, cabeçalhos, painéis) */
+
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-weight: 600;
+  line-height: 1;
+  color: #fff;
+  user-select: none;
+}
+
+.pequeno {
+  width: 32px;
+  height: 32px;
+  font-size: 16px;
+}
+
+.normal {
+  width: 48px;
+  height: 48px;
+  font-size: 22px;
+}
+
+.grande {
+  width: 112px;
+  height: 112px;
+  font-size: 52px;
+}
+
+.pessoa {
+  background: var(--preto, #16181c);
+}
+
+.grupo {
+  background: #4a4f57;
+}
+
+.avisos {
+  background: var(--vermelho, #d42020);
+}

@@ -1,371 +1,311 @@
 /* =========================================================
-   Chat — Intranet Motomar
-   Estrutura: .conversa > .cabecalho + .mensagens (balões) + .escrever
-   Os balões repetem o desenho da cena do login:
-   recebida branca com a ponta embaixo à esquerda, enviada vermelha à direita.
+   Conversa — Intranet Motomar
+   Estrutura: .conversa > .coluna (.cabecalho, .faixaNaoContato, .areaDasMensagens, .escrever)
+                        + .ladoDosDados (painel de dados, quando aberto)
+   Balões: o meu à direita (vermelho, como na cena do login), o recebido à esquerda (branco).
+   As cores vêm de moldura.module.css.
    ========================================================= */
 
-/* O chat ocupa a altura da tela que sobra depois do topo */
 .conversa {
+  position: relative;
   display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--fundo-conversa);
+}
+
+.coluna {
+  position: relative;
+  display: flex;
+  flex: 1;
   flex-direction: column;
-  height: calc(100vh - var(--topo) - var(--respiro-cima) - var(--respiro-baixo));
-  height: calc(100dvh - var(--topo) - var(--respiro-cima) - var(--respiro-baixo));
-  min-height: 420px;
-  border: 1px solid var(--linha);
-  border-radius: 10px;
-  background: var(--papel);
-  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+}
+
+.carregandoConversa {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  background: var(--fundo-conversa);
 }
 
 .aviso {
   margin: 0;
+  padding: 24px;
   color: var(--grafite);
+  text-align: center;
 }
 
-/* ===== Cabeçalho ===== */
+.escondido {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ===== Cabeçalho preto ===== */
 
 .cabecalho {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--linha);
-}
-
-.voltar {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
+  gap: 8px;
+  height: var(--faixa);
+  padding: 0 8px 0 12px;
   box-sizing: border-box;
-  border: 1px solid #d5d9de;
-  border-radius: 50%;
-  transition: background 0.15s, border-color 0.15s;
+  background: var(--preto);
+  color: #fff;
 }
 
-.voltar img {
-  display: block;
-  transition: translate 0.15s;
-}
-
-.voltar:hover {
-  background: #f1f2f4;
-  border-color: var(--borda);
-}
-
-.voltar:hover img {
-  translate: -2px 0;
-}
-
-.voltar:focus-visible {
-  outline: 3px solid var(--vermelho);
-  outline-offset: 2px;
-}
-
-.avatar {
-  display: flex;
+.botaoIcone {
+  display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
   width: 40px;
   height: 40px;
+  padding: 0;
+  border: none;
   border-radius: 50%;
-  background: var(--preto);
-  font-weight: 600;
-  color: var(--papel);
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s;
 }
 
+.botaoIcone:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.botaoIcone:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+/* O voltar para a lista só existe no celular (no computador a lista está ao lado) */
+.voltar {
+  display: none;
+}
+
+/* Avatar + nome: a área toda abre os dados (o botão do nome se estica por cima dela) */
 .quem {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: 8px;
+}
+
+.quem:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.quemTexto {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
-.quem h1 {
+.quemTexto h1 {
   margin: 0;
-  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
-  font-size: 22px;
+  min-width: 0;
+  font-size: 17px;
   font-weight: 600;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
+  line-height: 1.25;
 }
 
-.quem span {
-  font-size: 14px;
+.abrirDados {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.abrirDados::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+}
+
+/* o nome vai como está (a regra da moldura põe maiúscula na primeira letra dos botões) */
+.cabecalho .abrirDados::first-letter {
+  text-transform: none;
+}
+
+.abrirDados:focus-visible {
+  outline: none;
+}
+
+.abrirDados:focus-visible::after {
+  outline: 2px solid #fff;
+}
+
+.subtitulo {
+  overflow: hidden;
+  font-size: 13.5px;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.72);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ===== Faixa "não está nos seus contatos" ===== */
+
+.faixaNaoContato {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--linha);
+  background: var(--papel);
+  font-size: 14.5px;
   color: var(--grafite);
-  overflow-wrap: anywhere;
+  text-align: center;
 }
 
-/* resumo de quem está no grupo (nomes), sob o título; .quem .resumo vence o ".quem span" */
-.quem .resumo {
-  font-size: 14px;
-  color: var(--grafite);
-}
-
-/* ===== Botões ===== */
-
-.adicionar,
-.dadosDoGrupo,
-.anteriores,
-.baixar,
-.acao,
-.enviar {
+.botaoTexto {
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--vermelho);
+  border-radius: 999px;
+  background: transparent;
   font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: 0.02em;
+  color: var(--vermelho);
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
+  transition: background 0.15s;
 }
 
-.adicionar::first-letter,
-.dadosDoGrupo::first-letter,
-.anteriores::first-letter,
-.baixar::first-letter,
-.acao::first-letter,
-.enviar::first-letter,
-.salvar::first-letter {
-  text-transform: uppercase;
+.botaoTexto:hover:not(:disabled) {
+  background: var(--vermelho-claro);
 }
 
-.adicionar,
-.dadosDoGrupo {
-  flex: none;
-  height: 36px;
-  margin-left: auto;
-  padding: 0 14px;
-  border: 1px solid var(--borda);
-  border-radius: 6px;
-  background: var(--papel);
-  font-size: 16px;
-  color: var(--tinta);
-}
-
-.adicionar:hover,
-.dadosDoGrupo:hover {
-  border-color: var(--tinta);
-  background: var(--fundo);
-}
-
-.adicionar:focus-visible,
-.dadosDoGrupo:focus-visible,
-.anteriores:focus-visible,
-.baixar:focus-visible,
-.enviar:focus-visible,
-.anexar:focus-visible,
-.acao:focus-visible {
-  outline: 3px solid var(--vermelho);
-  outline-offset: 2px;
-}
-
-.adicionar:disabled,
-.dadosDoGrupo:disabled,
-.anteriores:disabled,
-.baixar:disabled,
-.enviar:disabled,
-.anexar:disabled,
-.acao:disabled {
+.botaoTexto:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
 
-/* ===== Dados do grupo ===== */
-
-.dadosPainel {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 16px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  background: var(--fundo);
-}
-
-.acao {
-  min-height: 36px;
-  padding: 4px 14px;
-  border: 1px solid var(--borda);
-  border-radius: 6px;
-  background: var(--papel);
-  font-size: 16px;
-  color: var(--tinta);
-}
-
-.acao:hover:not(:disabled) {
-  border-color: var(--tinta);
-}
-
-.dadosPainel .acaoPrincipal {
-  border-color: var(--vermelho);
-  background: var(--vermelho);
-  color: #fff;
-}
-
-.dadosPainel .acaoPrincipal:hover:not(:disabled) {
-  background: var(--vermelho-escuro);
-}
-
-.dadosPainel .acaoPerigo {
-  border-color: var(--vermelho);
-  color: var(--vermelho);
-}
-
-.dadosTitulo,
-.dadosSecao {
-  margin: 0;
-  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
-  font-weight: 600;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-
-.dadosTitulo {
-  font-size: 24px;
-}
-
-.dadosSecao {
-  font-size: 20px;
-}
-
-.dadosTipo,
-.dadosTexto {
-  margin: 0;
-  color: var(--grafite);
-}
-
-.dadosTipo {
-  font-size: 14px;
-}
-
-.dadosErro {
-  margin: 0;
-  font-size: 14px;
-  color: var(--vermelho);
-}
-
-.dadosNome {
-  display: flex;
-  align-self: stretch;
-  gap: 8px;
-}
-
-.dadosNome input {
-  flex: 1;
-  min-width: 0;
-  height: 44px;
-  padding: 0 12px;
-  box-sizing: border-box;
-  border: 1px solid var(--borda);
-  border-radius: 6px;
-  background: var(--papel);
-  font: inherit;
-  font-size: 16px; /* 16px evita o zoom automático no iPhone */
-  color: var(--tinta);
-}
-
-.dadosNome input:focus-visible {
-  outline: 3px solid var(--vermelho);
-  outline-offset: 1px;
-}
-
-.membros {
-  align-self: stretch;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.membro {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 0;
-  border-top: 1px solid var(--linha);
-}
-
-.membroNome {
-  min-width: 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.membroAcoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.selo {
-  margin-left: 8px;
-  padding: 2px 8px;
-  border-radius: 10px;
-  background: var(--preto);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--papel);
-}
-
-.adicionarMembros {
-  align-self: stretch;
-}
-
-.chave {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  cursor: pointer;
-}
-
-.chave input {
-  width: 20px;
-  height: 20px;
-  accent-color: var(--vermelho);
-}
-
-.sair {
-  margin-top: 8px;
+.botaoTexto:focus-visible {
+  outline: 2px solid var(--vermelho);
+  outline-offset: 2px;
 }
 
 /* ===== Mensagens ===== */
 
+.areaDasMensagens {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Fundo próprio: pontinhos discretos sobre o cinza claro */
 .mensagens {
   flex: 1;
-  padding: 16px;
+  min-height: 0;
+  padding: 12px 6% 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(--fundo);
+  background-color: var(--fundo-conversa);
+  background-image:
+    radial-gradient(rgba(22, 24, 28, 0.07) 1px, transparent 1.6px),
+    radial-gradient(rgba(212, 32, 32, 0.05) 1px, transparent 1.6px);
+  background-position: 0 0, 11px 11px;
+  background-size: 22px 22px;
+}
+
+.marcadorDoTopo {
+  height: 1px;
 }
 
 .anteriores {
   display: block;
   height: 32px;
-  margin: 0 auto 16px;
+  margin: 4px auto 12px;
   padding: 0 14px;
-  border: 1px solid var(--linha);
-  border-radius: 16px;
+  border: none;
+  border-radius: 999px;
   background: var(--papel);
-  font-size: 15px;
+  box-shadow: var(--sombra);
+  font: inherit;
+  font-size: 14px;
   color: var(--grafite);
+  cursor: pointer;
 }
 
-.anteriores:hover {
-  border-color: var(--borda);
+.anteriores:hover:not(:disabled) {
+  color: var(--tinta);
+}
+
+.anteriores:disabled {
+  cursor: progress;
+}
+
+.anteriores:focus-visible {
+  outline: 2px solid var(--vermelho);
+  outline-offset: 2px;
 }
 
 .lista {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Etiquetas centralizadas: o dia e os avisos automáticos do grupo */
+.dia,
+.sistema {
+  align-self: center;
+  max-width: 85%;
+  margin: 10px 0 6px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: var(--papel);
+  box-shadow: var(--sombra);
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--grafite);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.dia {
+  position: sticky;
+  top: 4px;
+  z-index: 1;
+  font-weight: 500;
+}
+
+.sistema {
+  margin: 6px 0;
+  background: #f7f7f8;
 }
 
 .minha,
@@ -377,272 +317,475 @@
   justify-content: flex-end;
 }
 
+/* a primeira de uma sequência ganha respiro em cima e a "ponta" do balão */
+.inicio {
+  margin-top: 8px;
+}
+
 .balao {
-  max-width: min(80%, 420px);
-  padding: 10px 14px 6px;
+  position: relative;
+  max-width: min(65%, 560px);
+  min-width: 72px;
+  padding: 6px 9px 8px;
   box-sizing: border-box;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  border-radius: 10px;
+  box-shadow: var(--sombra);
 }
 
 .recebida .balao {
-  border-radius: 18px 18px 18px 6px;
   background: var(--papel);
   color: var(--tinta);
 }
 
 .minha .balao {
-  border-radius: 18px 18px 6px 18px;
   background: var(--vermelho);
-  color: var(--papel);
+  color: #fff;
 }
 
-/* nome de quem escreveu, nos grupos */
-.recebida .autor {
+.recebida.inicio .balao {
+  border-top-left-radius: 0;
+}
+
+.minha.inicio .balao {
+  border-top-right-radius: 0;
+}
+
+.inicio .balao::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 8px;
+  height: 12px;
+}
+
+.recebida.inicio .balao::before {
+  left: -7px;
+  background: var(--papel);
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
+.minha.inicio .balao::before {
+  right: -7px;
+  background: var(--vermelho);
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+
+.autor {
   display: block;
   margin-bottom: 2px;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: var(--vermelho);
+  color: var(--vermelho-escuro);
   overflow-wrap: anywhere;
 }
 
 .texto {
   margin: 0;
+  font-size: 15.5px;
+  line-height: 1.4;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.rodape {
-  display: block;
-  margin-top: 2px;
-  font-size: 12px;
-  text-align: right;
-  opacity: 0.75;
+/* Espaço invisível no fim do texto para a hora caber na última linha sem cobrir as letras */
+.espacoDaHora {
+  display: inline-block;
+  width: 48px;
 }
 
-/* ===== Arquivos ===== */
+.rodape {
+  position: absolute;
+  right: 9px;
+  bottom: 4px;
+  font-size: 11.5px;
+  line-height: 1;
+  color: var(--grafite);
+}
+
+.minha .rodape {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+/* No balão de arquivo a hora fica na própria linha, embaixo */
+.balaoDeArquivo .rodape {
+  position: static;
+  display: block;
+  margin-top: 4px;
+  text-align: right;
+}
+
+/* ===== Arquivos dentro do balão ===== */
 
 .arquivo {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
+  gap: 6px;
+  min-width: min(260px, 100%);
+}
+
+.arquivoInfo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 8px 10px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: var(--fundo);
+}
+
+.minha .arquivoInfo {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.iconeDoArquivo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: var(--papel);
+  color: var(--vermelho);
+}
+
+.minha .iconeDoArquivo {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.arquivoTexto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.arquivoTexto strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.arquivoTexto span {
+  font-size: 13px;
+  color: var(--grafite);
+}
+
+.minha .arquivoTexto span {
+  color: rgba(255, 255, 255, 0.82);
 }
 
 .midia {
   display: block;
   max-width: 100%;
-  max-height: 320px;
-  border-radius: 10px;
-  margin-top: 4px;
+  max-height: 360px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.06);
 }
 
 .audio {
-  max-width: 100%;
-  margin-top: 4px;
+  width: min(300px, 100%);
 }
 
-.arquivoInfo {
-  display: flex;
-  flex-direction: column;
+.situacao {
   margin: 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--grafite);
   overflow-wrap: anywhere;
 }
 
-.arquivoInfo span {
-  font-size: 14px;
-  opacity: 0.8;
+.minha .situacao {
+  color: rgba(255, 255, 255, 0.9);
 }
 
 .baixar {
   height: 34px;
   padding: 0 16px;
   border: none;
-  border-radius: 6px;
+  border-radius: 999px;
   background: var(--vermelho);
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
   font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   color: #fff;
+  cursor: pointer;
+  transition: background 0.15s;
 }
 
-.baixar:hover {
+.baixar:hover:not(:disabled) {
   background: var(--vermelho-escuro);
 }
 
+.minha .baixar {
+  background: #fff;
+  color: var(--vermelho-escuro);
+}
+
+.minha .baixar:hover:not(:disabled) {
+  background: var(--vermelho-claro);
+}
+
+.baixar:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.baixar:focus-visible {
+  outline: 2px solid var(--tinta);
+  outline-offset: 2px;
+}
+
 .salvar {
-  font-size: 14px;
-  font-weight: 500;
   color: inherit;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
+  font-weight: 600;
 }
 
 .erroArquivo {
   margin: 0;
-  font-size: 14px;
+  font-size: 13.5px;
   color: var(--vermelho);
 }
 
-/* no balão vermelho (minha mensagem) o erro precisa aparecer sobre o fundo vermelho */
 .minha .erroArquivo {
-  color: var(--papel);
-  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #fff;
 }
 
-/* situação do arquivo: prazo, baixado, expirado */
-.situacao {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.35;
-  opacity: 0.85;
-}
+/* ===== Botão de descer até as novas ===== */
 
-/* no balão vermelho o botão vira branco para aparecer */
-.minha .baixar {
+.descer {
+  position: absolute;
+  right: 18px;
+  bottom: 14px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
   background: var(--papel);
-  color: var(--vermelho);
+  box-shadow: 0 2px 8px rgba(22, 24, 28, 0.2);
+  color: var(--grafite);
+  cursor: pointer;
 }
 
-.minha .baixar:hover {
-  background: #f6dada;
+.descer:hover {
+  color: var(--tinta);
+}
+
+.descer:focus-visible {
+  outline: 2px solid var(--vermelho);
+  outline-offset: 2px;
+}
+
+.contadorDeNovas {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--vermelho);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  color: #fff;
 }
 
 /* ===== Escrever ===== */
 
-/* aviso do grupo ("Fulano entrou"): centralizado, cinza, sem balão; .lista .sistema vence regras soltas de li */
-.lista .sistema {
-  align-self: center;
-  max-width: 90%;
-  margin: 4px 0;
-  font-size: 13px;
-  text-align: center;
-  color: var(--grafite);
-  overflow-wrap: anywhere;
-}
-
-/* no lugar da caixa de texto quando eu não posso enviar */
-.bloqueado {
-  flex: none;
-  margin: 0;
-  padding: 14px 16px;
-  border-top: 1px solid var(--linha);
-  font-size: 15px;
-  text-align: center;
-  color: var(--grafite);
-  background: var(--papel);
-}
-
-
 .erro {
   flex: none;
   margin: 0;
-  padding: 8px 16px 0;
+  padding: 8px 16px;
+  background: var(--vermelho-claro);
   font-size: 14px;
-  color: var(--vermelho);
+  color: var(--vermelho-escuro);
+  overflow-wrap: anywhere;
 }
 
 .escrever {
   display: flex;
   flex: none;
-  align-items: center;
+  align-items: flex-end;
   gap: 8px;
-  padding: 12px;
+  padding: 8px 12px;
+  background: var(--fundo);
   border-top: 1px solid var(--linha);
 }
 
-.escrever input[type="text"] {
-  flex: 1;
-  min-width: 0;
-  height: 44px;
-  padding: 0 14px;
-  box-sizing: border-box;
-  border: 1px solid var(--borda);
-  border-radius: 22px;
-  background: var(--papel);
-  font: inherit;
-  font-size: 16px; /* 16px evita o zoom automático no iPhone */
-  color: var(--tinta);
-  outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-
-.escrever input[type="text"]:focus {
-  border-color: var(--vermelho);
-  box-shadow: 0 0 0 3px rgba(212, 32, 32, 0.18);
-}
-
 .anexar {
-  display: flex;
+  display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--linha);
+  padding: 0;
+  border: none;
   border-radius: 50%;
-  background: var(--papel);
+  background: transparent;
   color: var(--grafite);
   cursor: pointer;
-  transition: border-color 0.15s, color 0.15s;
+  transition: background 0.15s, color 0.15s;
 }
 
-.anexar:hover {
-  border-color: var(--borda);
+.anexar:hover:not(:disabled) {
+  background: var(--realce);
   color: var(--tinta);
 }
 
-.enviar {
-  flex: none;
-  height: 44px;
-  padding: 0 18px;
+.campo {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 160px;
+  margin: 0;
+  padding: 11px 16px;
+  box-sizing: border-box;
   border: none;
   border-radius: 22px;
+  background: var(--papel);
+  font: inherit;
+  font-size: 16px; /* 16px evita o zoom automático no iPhone */
+  line-height: 22px;
+  color: var(--tinta);
+  resize: none;
+  outline: none;
+  box-shadow: var(--sombra);
+}
+
+.campo:focus {
+  box-shadow: 0 0 0 2px var(--vermelho);
+}
+
+.enviar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
   background: var(--vermelho);
-  font-size: 18px;
   color: #fff;
+  cursor: pointer;
+  transition: background 0.15s, opacity 0.15s;
 }
 
 .enviar:hover:not(:disabled) {
   background: var(--vermelho-escuro);
 }
 
-/* Some da tela, mas continua para leitores de tela (rótulo e campo de arquivo) */
-.escondido {
+.enviar:disabled,
+.anexar:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.anexar:focus-visible,
+.enviar:focus-visible {
+  outline: 2px solid var(--vermelho);
+  outline-offset: 2px;
+}
+
+.bloqueado {
+  flex: none;
+  margin: 0;
+  padding: 16px;
+  border-top: 1px solid var(--linha);
+  background: var(--fundo);
+  font-size: 14.5px;
+  color: var(--grafite);
+  text-align: center;
+}
+
+/* ===== Arrastar arquivo ===== */
+
+.soltar {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(255, 255, 255, 0.9);
+  pointer-events: none;
+}
+
+.soltar span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border: 3px dashed var(--vermelho);
+  border-radius: 16px;
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+  font-size: 26px;
+  font-weight: 600;
+  color: var(--vermelho-escuro);
+}
+
+/* ===== Painel de dados ao lado da conversa ===== */
+
+.ladoDosDados {
+  position: relative;
+  flex: none;
+  width: clamp(340px, 32%, 420px);
+  min-height: 0;
+  border-left: 1px solid var(--linha);
+  background: var(--fundo);
+}
+
+/* tela média: o painel fica por cima da conversa, sem espremer as mensagens */
+@media (max-width: 1200px) {
+  .ladoDosDados {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 6;
+    width: min(420px, 100%);
+    box-shadow: -8px 0 24px rgba(22, 24, 28, 0.16);
+  }
 }
 
 /* ===== Celular ===== */
 
-@media (max-width: 480px) {
-  .cabecalho {
-    flex-wrap: wrap;
-    padding: 10px 12px;
+@media (max-width: 760px) {
+  .voltar {
+    display: inline-flex;
   }
 
-  /* no celular o botão desce para uma linha só dele */
-  .adicionar,
-  .dadosDoGrupo {
-    width: 100%;
-    margin-left: 0;
+  .cabecalho {
+    padding-left: 4px;
   }
 
   .mensagens {
-    padding: 12px;
+    padding-right: 10px;
+    padding-left: 10px;
   }
 
   .balao {
-    max-width: 88%;
+    max-width: 85%;
   }
 
-  .enviar {
-    padding: 0 14px;
+  .ladoDosDados {
+    width: 100%;
+    border-left: none;
+    box-shadow: none;
   }
 }

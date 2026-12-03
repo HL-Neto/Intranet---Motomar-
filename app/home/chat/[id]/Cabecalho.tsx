@@ -1,67 +1,42 @@
-"use client";
-
-// Topo da conversa: voltar, quem é a outra pessoa e, se ela não está nos meus contatos,
-// o botão para adicionar (é a pessoa que recebeu a conversa que decide).
-import Image from "next/image";
+// Topo da conversa (chat a dois, grupo, setor e Avisos): voltar para a lista (só no celular),
+// avatar, nome e, embaixo, o email da pessoa ou quem participa do grupo.
+// Tocar no nome (ou no ⓘ) abre o painel de dados.
 import Link from "next/link";
-import { useState } from "react";
 import styles from "./chat.module.css";
-import type { Outro } from "../../../lib/chat";
-import { adicionarContato, nomeDe } from "../../../lib/contatos";
+import Avatar, { type TipoDeAvatar } from "../../Avatar";
+import { IconeInfo, IconeVoltar } from "../../Icones";
 
 type Props = {
-    outro: Outro;
-    aoErrar: (texto: string) => void;
+    titulo: string;
+    subtitulo: string;
+    avatar: TipoDeAvatar;
+    rotuloDosDados: string;   // "Dados do grupo" ou "Dados do contato"
+    aoAbrirDados: () => void;
 };
 
-export default function Cabecalho({ outro, aoErrar }: Props) {
-
-    const [eContato, setEContato] = useState(outro.e_contato);
-    const [adicionando, setAdicionando] = useState(false);
-
-    const nome = nomeDe(outro);
-
-    async function adicionar() {
-
-        if (!outro.email) return;
-
-        setAdicionando(true);
-        const resultado = await adicionarContato(outro.email);
-        setAdicionando(false);
-
-        // "já existe" também serve: o que importa é a pessoa estar nos contatos
-        if (!resultado.ok && resultado.codigo !== "contato_ja_existe") {
-            aoErrar(resultado.erro);
-            return;
-        }
-
-        setEContato(true);
-
-    }
-
+export default function Cabecalho({ titulo, subtitulo, avatar, rotuloDosDados, aoAbrirDados }: Props) {
     return (
 
         <header className={styles.cabecalho}>
 
-            <Link href="/home" className={styles.voltar} aria-label="Voltar para o início">
-                <Image src="/icones/seta-voltar.svg" alt="" width={20} height={20} />
+            <Link href="/home" className={`${styles.botaoIcone} ${styles.voltar}`} aria-label="Voltar para a lista de conversas">
+                <IconeVoltar />
             </Link>
 
-            <span className={styles.avatar} aria-hidden="true">{nome.charAt(0).toUpperCase()}</span>
-
             <div className={styles.quem}>
-                <h1>{nome}</h1>
-                {outro.login && outro.email && <span>{outro.email}</span>}
+                <Avatar nome={titulo} tipo={avatar} tamanho="pequeno" />
+                <div className={styles.quemTexto}>
+                    {/* o botão se estica por cima do avatar e do subtítulo: a área toda abre os dados */}
+                    <h1><button type="button" className={styles.abrirDados} onClick={aoAbrirDados}>{titulo}</button></h1>
+                    {subtitulo && <span className={styles.subtitulo}>{subtitulo}</span>}
+                </div>
             </div>
 
-            {!eContato && (
-                <button type="button" className={styles.adicionar} onClick={adicionar} disabled={adicionando}>
-                    {adicionando ? "adicionando..." : "adicionar aos contatos"}
-                </button>
-            )}
+            <button type="button" className={styles.botaoIcone} onClick={aoAbrirDados} aria-label={rotuloDosDados} title={rotuloDosDados}>
+                <IconeInfo />
+            </button>
 
         </header>
 
     );
-
 }

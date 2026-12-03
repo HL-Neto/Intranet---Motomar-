@@ -1,0 +1,285 @@
+/* =========================================================
+   Painel de dados (grupo, setor, Avisos e contato)
+   O esqueleto (faixa preta, corpo rolável, seções brancas, linhas, botões) vem de
+   painel.module.css; aqui fica só o que é deste painel. As cores vêm de moldura.module.css.
+   ========================================================= */
+
+/* ===== Topo: avatar grande, nome e o tipo ===== */
+
+.topo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-top: 28px;
+  padding-bottom: 22px;
+  text-align: center;
+}
+
+.nomeGrande {
+  margin: 12px 0 0;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.nomeComLapis {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.lapis {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--grafite);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.lapis:hover:not(:disabled) {
+  background: var(--realce);
+  color: var(--tinta);
+}
+
+.lapis:focus-visible {
+  outline: 2px solid var(--vermelho);
+  outline-offset: 1px;
+}
+
+.lapis:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.editarNome {
+  width: 100%;
+  margin-top: 14px;
+  text-align: left;
+}
+
+.botoesDoNome {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.respiro {
+  margin-top: 10px;
+}
+
+/* ===== Seções sem margem interna (as linhas já têm a sua) ===== */
+
+.secaoSemRespiro {
+  margin-bottom: 10px;
+  background: var(--papel);
+}
+
+.secaoSemRespiro:last-child {
+  margin-bottom: 0;
+}
+
+.erroDoPainel {
+  margin: 0 0 10px;
+  padding: 12px 20px;
+  background: var(--vermelho-claro);
+  color: var(--vermelho-escuro);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+/* ===== Chave "Só admins enviam" (role="switch") ===== */
+
+.chave {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 68px;
+  padding: 10px 20px;
+  box-sizing: border-box;
+  border: none;
+  background: var(--papel);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.chave:hover:not(:disabled) {
+  background: var(--fundo);
+}
+
+.chave:focus-visible {
+  outline: 2px solid var(--vermelho);
+  outline-offset: -2px;
+}
+
+.chave:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.trilho {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--borda);
+  transition: background 0.15s;
+}
+
+.trilho::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--sombra);
+  transition: transform 0.15s;
+}
+
+.chave[aria-checked="true"] .trilho {
+  background: var(--vermelho);
+}
+
+.chave[aria-checked="true"] .trilho::after {
+  transform: translateX(18px);
+}
+
+/* ===== Adicionar membros (o seletor abre dentro do painel) ===== */
+
+.adicionarMembros {
+  padding: 0 0 16px;
+  border-bottom: 1px solid var(--linha);
+}
+
+.adicionarMembros .botoesDoNome {
+  padding: 0 16px;
+}
+
+/* ===== Lista de membros ===== */
+
+.membros {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.membro {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 10px 16px;
+}
+
+.membro + .membro {
+  border-top: 1px solid var(--linha);
+}
+
+.linhaDoNome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 48px;
+  min-width: 0;
+}
+
+/* nome sem email nem ações fica no meio do avatar; com eles, o nome sobe */
+.linhaDoNome:not(:only-child) {
+  min-height: 0;
+  padding-top: 4px;
+}
+
+.selo {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--vermelho);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--vermelho-escuro);
+  background: var(--vermelho-claro);
+}
+
+.acoesDoMembro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.acao {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--linha);
+  border-radius: 999px;
+  background: var(--papel);
+  font: inherit;
+  font-size: 14px;
+  color: var(--tinta);
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.acao:hover:not(:disabled) {
+  border-color: var(--borda);
+  background: var(--fundo);
+}
+
+.acaoPerigo {
+  color: var(--vermelho);
+}
+
+.acaoPerigo:hover:not(:disabled) {
+  border-color: var(--vermelho);
+  background: var(--vermelho-claro);
+}
+
+.acao:focus-visible {
+  outline: 2px solid var(--vermelho);
+  outline-offset: 1px;
+}
+
+.acao:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ===== Sair do grupo ===== */
+
+.linhaPerigo {
+  color: var(--vermelho);
+}
+
+.linhaPerigo:hover:not(:disabled) {
+  background: var(--vermelho-claro);
+}
+
+.iconePerigo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+}

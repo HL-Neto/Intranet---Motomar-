@@ -1,21 +1,29 @@
-import Link from "next/link";
-import { sair } from "./actions";
-import styles from "./layout.module.css";
+import { Suspense } from "react";
+import ProvedorDeConversas from "./ProvedorDeConversas";
+import ProvedorDePaineis from "./ProvedorDePaineis";
+import Coluna, { ColunaCarregando } from "./coluna/Coluna";
+import styles from "./moldura.module.css";
 
-// Moldura de todas as páginas de quem está logado (home e chat): topo com o nome e o botão de sair
+// Moldura de todas as páginas de quem está logado: a lista de conversas à esquerda fica montada
+// enquanto se navega, e a página aberta (boas-vindas ou conversa) entra à direita.
+// A coluna lê os cookies (quem está logado), então carrega dentro do Suspense (exigência do cacheComponents).
+// Os provedores guardam a lista de conversas e os painéis abertos para as duas colunas.
 export default function LayoutLogado({ children }: LayoutProps<"/home">) {
   return (
-    <div className={styles.container}>
+    <ProvedorDePaineis>
+      <ProvedorDeConversas>
+        <div className={styles.moldura}>
 
-      <header className={styles.topo}>
-        <Link href="/home" className={styles.marca}>Intranet Motomar</Link>
-        <form action={sair}>
-          <button type="submit" className={styles.sair}>sair</button>
-        </form>
-      </header>
+          <div className={styles.coluna}>
+            <Suspense fallback={<ColunaCarregando />}>
+              <Coluna />
+            </Suspense>
+          </div>
 
-      <main className={styles.conteudo}>{children}</main>
+          <main className={styles.principal}>{children}</main>
 
-    </div>
+        </div>
+      </ProvedorDeConversas>
+    </ProvedorDePaineis>
   );
 }

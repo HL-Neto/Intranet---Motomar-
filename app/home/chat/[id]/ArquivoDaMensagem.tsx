@@ -16,15 +16,14 @@
 // O arquivo do Avisos é outro caso: ver ArquivoDoAvisos.
 import { useEffect, useRef, useState } from "react";
 import styles from "./chat.module.css";
+import InfoDoArquivo from "./InfoDoArquivo";
 import Previa from "./Previa";
 import {
     baixarArquivo,
     dataEHora,
     estadoDoArquivo,
     horasRestantes,
-    rotuloDoTipo,
     salvarNoComputador,
-    tamanho,
     type Mensagem,
 } from "../../../lib/chat";
 import { andamentoDoEnvio } from "../../../lib/textos";
@@ -83,10 +82,7 @@ export default function ArquivoDaMensagem({ mensagem, minha, modo, nomeDoAutor, 
     const conteudo = arquivoNaMemoria && endereco ? (
         <Previa tipo={mensagem.tipo} endereco={endereco} nome={nome} aoCarregar={aoCarregarMidia} />
     ) : (
-        <p className={styles.arquivoInfo}>
-            <strong>{nome}</strong>
-            <span>{rotuloDoTipo(mensagem.tipo)} · {tamanho(mensagem.arquivo_tamanho)}</span>
-        </p>
+        <InfoDoArquivo tipo={mensagem.tipo} nome={nome} bytes={mensagem.arquivo_tamanho} />
     );
 
 
