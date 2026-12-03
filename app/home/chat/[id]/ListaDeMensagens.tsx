@@ -7,6 +7,7 @@ import { useLayoutEffect, useRef } from "react";
 import styles from "./chat.module.css";
 import Balao from "./Balao";
 import type { Mensagem, ModoDaConversa } from "../../../lib/chat";
+import { nomeDoAutor } from "../../../lib/textos";
 
 type Props = {
     mensagens: Mensagem[];
@@ -87,9 +88,9 @@ export default function ListaDeMensagens(props: Props) {
                         <Balao
                             key={mensagem.id}
                             mensagem={mensagem}
-                            minha={mensagem.autor_id === meuId}
+                            minha={mensagem.autor_id === meuId}   // autor nulo (conta apagada) nunca é "minha"
                             modo={modo}
-                            nomeDoAutor={nomes[mensagem.autor_id] ?? ""}
+                            nomeDoAutor={nomeDoAutor(mensagem.autor_id, nomes)}
                             nomeDoDestinatario={nomeDoDestinatario}
                             arquivoEnviado={enviadosAgora[mensagem.id]}
                             aoCarregarMidia={aoCarregarMidia}

@@ -40,6 +40,7 @@ const frases: Record<string, string> = {
     grupo_sem_membros: "Escolha pelo menos uma pessoa para o grupo.",
     nao_e_grupo: "Essa conversa não é um grupo.",
     remover_voce: "Para sair do grupo, use \"sair do grupo\".",
+    arquivo_invalido: "Não foi possível enviar o arquivo. Tente de novo.",
 };
 
 export function textoDoErro(codigo: string): string {

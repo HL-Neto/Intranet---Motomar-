@@ -32,23 +32,26 @@ export function useGrupo(chatId: string, inicial: InfoGrupo | null) {
 
     }, [carregarMembros]);
 
-    // Chamado quando chega mensagem de sistema ou um envio falha: se eu fui removido, "saiu" liga
-    const recarregar = useCallback(async () => {
+    // Chamado quando chega mensagem de sistema ou um envio falha: se eu fui removido, "saiu" liga.
+    // Devolve true quando não sou mais do grupo: quem chamou não precisa mostrar erro, a tela vai embora.
+    const recarregar = useCallback(async (): Promise<boolean> => {
 
-        if (!eGrupo) return;
+        if (!eGrupo) return false;
 
         const resultado = await buscarInfoGrupo(chatId);
-        if (!resultado.ok) return;
+        if (!resultado.ok) return false;
 
         if (resultado.dados === null) {
             setSaiu(true);
-            return;
+            return true;
         }
 
         setGrupo(resultado.dados);
 
         const lista = await carregarMembros();
         if (lista) setMembros(lista);
+
+        return false;
 
     }, [chatId, eGrupo, carregarMembros]);
 

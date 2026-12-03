@@ -9,6 +9,13 @@ export function resumoDosMembros(nomes: string[]): string {
     return `${nomes[0]}, ${nomes[1]} e mais ${nomes.length - 2}`;
 }
 
+// Quem escreveu a mensagem, para o balão do grupo. Autor nulo = a conta foi apagada pelo painel
+// (a mensagem fica). Nome ainda não carregado aparece vazio por um instante.
+export function nomeDoAutor(autorId: string | null, nomes: Record<string, string>): string {
+    if (autorId === null) return "Conta removida";
+    return nomes[autorId] ?? "";
+}
+
 // Quantos já baixaram o arquivo que eu enviei, e quanto tempo falta
 export function andamentoDoEnvio(baixados: number, destinatarios: number, horas: number): string {
     const verbo = baixados === 1 ? "baixou" : "baixaram";

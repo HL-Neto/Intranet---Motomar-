@@ -25,7 +25,7 @@ type Props = {
     meuId: string;
     grupo: InfoGrupo;
     membros: Membro[];
-    aoMudar: () => Promise<void>;
+    aoMudar: () => Promise<boolean>;   // relê o grupo (true = não sou mais do grupo; a Conversa já volta para a home)
     aoFechar: () => void;
 };
 

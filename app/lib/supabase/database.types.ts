@@ -127,7 +127,7 @@ export type Database = {
                     arquivo_nome: string | null;
                     arquivo_path: string | null;
                     arquivo_tamanho: number | null;
-                    autor_id: string;
+                    autor_id: string | null;
                     baixado_em: string | null;
                     chat_id: string;
                     baixados: number;
@@ -143,7 +143,7 @@ export type Database = {
                     arquivo_nome?: string | null;
                     arquivo_path?: string | null;
                     arquivo_tamanho?: number | null;
-                    autor_id?: string;
+                    autor_id?: string | null;
                     baixado_em?: string | null;
                     baixados?: number;
                     chat_id: string;
@@ -159,7 +159,7 @@ export type Database = {
                     arquivo_nome?: string | null;
                     arquivo_path?: string | null;
                     arquivo_tamanho?: number | null;
-                    autor_id?: string;
+                    autor_id?: string | null;
                     baixado_em?: string | null;
                     baixados?: number;
                     chat_id?: string;

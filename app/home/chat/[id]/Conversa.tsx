@@ -47,11 +47,12 @@ export default function Conversa({ chatId, meuId, dados }: Props) {
     const nomeDoDestinatario = dados.tipo === "direto" ? nomeDe(dados.outro) : null;
     const titulo = dados.tipo === "direto" ? nomeDe(dados.outro) : (grupo ?? dados.grupo).nome;
 
-    // Nomes dos autores das mensagens que não são minhas nem de sistema (no chat a dois não precisa)
+    // Nomes dos autores das mensagens que não são minhas nem de sistema (no chat a dois não precisa).
+    // Autor nulo é conta apagada: não há nome para buscar (o balão mostra "Conta removida").
     const nomes = useNomes(
         dados.tipo === "direto"
             ? []
-            : chat.mensagens.filter((m) => m.tipo !== "sistema" && m.autor_id !== meuId).map((m) => m.autor_id)
+            : chat.mensagens.flatMap((m) => (m.tipo !== "sistema" && m.autor_id !== null && m.autor_id !== meuId ? [m.autor_id] : []))
     );
 
     // Fui removido do grupo: volta para a home
@@ -71,9 +72,10 @@ export default function Conversa({ chatId, meuId, dados }: Props) {
         setEnviando(false);
 
         if (!resultado.ok) {
-            // num grupo, o envio pode falhar porque fui removido: relê o grupo antes de mostrar o erro
-            if (dados.tipo === "grupo") await recarregar();
-            setErro(resultado.erro);
+            // num grupo, o envio pode falhar porque fui removido: relê o grupo antes de mostrar o erro.
+            // Se fui removido, a tela volta para a home e o erro do banco (sem frase) não aparece.
+            const fuiRemovido = dados.tipo === "grupo" && await recarregar();
+            if (!fuiRemovido) setErro(resultado.erro);
             return false;
         }
 
@@ -94,8 +96,9 @@ export default function Conversa({ chatId, meuId, dados }: Props) {
         setEnviando(false);
 
         if (!resultado.ok) {
-            if (dados.tipo === "grupo") await recarregar();
-            setErro(resultado.erro);
+            // igual ao texto: se fui removido do grupo, não mostra o erro
+            const fuiRemovido = dados.tipo === "grupo" && await recarregar();
+            if (!fuiRemovido) setErro(resultado.erro);
             return;
         }
 

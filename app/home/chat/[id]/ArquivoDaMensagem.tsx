@@ -116,8 +116,11 @@ export default function ArquivoDaMensagem({ mensagem, minha, modo, nomeDoAutor, 
             </>
         );
     } else if (!minha) {
+        // conta apagada (autor nulo): não há a quem pedir o reenvio
         situacao = (
-            <p className={styles.situacao}>O prazo de 30 horas acabou sem o download. Peça para {nomeDoAutor} reenviar.</p>
+            <p className={styles.situacao}>
+                O prazo de 30 horas acabou sem o download.{mensagem.autor_id !== null && ` Peça para ${nomeDoAutor} reenviar.`}
+            </p>
         );
     } else if (estado === "disponivel") {
         situacao = (
