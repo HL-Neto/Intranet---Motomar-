@@ -380,6 +380,11 @@ revoke execute on function public.definir_responsavel_do_avisos(uuid) from publi
 
 
 -- ===== regras de toda mensagem nova, aplicadas antes de gravar =====
+-- * a data é sempre a do banco (vale até para a mensagem de sistema): uma data escolhida pelo
+--   app poderia pôr um arquivo no futuro, e ele nunca venceria nem sairia do servidor
+-- * o arquivo da mensagem fica em "<chat>/<id desta mensagem>", nunca em outro caminho: sem
+--   isso, quem voltou ao grupo poderia criar uma mensagem nova apontando para um arquivo
+--   enviado antes de ele entrar, e assim baixá-lo
 -- * mensagem de sistema passa direto (só as funções do banco criam; a RLS barra o app)
 -- * chat só dos admins: quem não é admin recebe so_admins_enviam. Quem não é membro não
 --   recebe erro aqui; a RLS recusa logo depois
@@ -397,6 +402,14 @@ declare
     e_membro boolean;
     tipo_do_chat text;
 begin
+    new.created_at := now();
+
+    -- o id já vem preenchido aqui (o valor padrão entra antes deste gatilho)
+    if new.arquivo_path is distinct from null
+       and new.arquivo_path <> new.chat_id::text || '/' || new.id::text then
+        raise exception 'arquivo_invalido';
+    end if;
+
     if new.tipo = 'sistema' then
         return new;
     end if;
@@ -412,10 +425,11 @@ begin
         raise exception 'so_admins_enviam';
     end if;
 
+    -- "is distinct from": sem autor (só o painel grava assim), todos os membros contam
     if new.tipo in ('imagem', 'video', 'audio') and tipo_do_chat is distinct from 'avisos' then
         new.destinatarios := (
             select count(*)::int from public.chat_membros m
-            where m.chat_id = new.chat_id and m.user_id <> new.autor_id
+            where m.chat_id = new.chat_id and m.user_id is distinct from new.autor_id
         );
     else
         new.destinatarios := null;
@@ -883,6 +897,7 @@ revoke execute on function public.criar_setor(text, uuid) from public, anon, aut
 
 -- quem sai do grupo deixa de ser destinatário do que ainda não baixou: sem isso, o arquivo
 -- esperaria por uma pessoa que não pode mais baixar. Quem já baixou continua contado.
+-- "is distinct from" e não "<>": o arquivo de uma conta apagada (autor nulo) também é ajustado
 create function public.ajustar_destinatarios(id_chat uuid, usuario uuid, desde timestamptz)
 returns void
 language sql
@@ -894,7 +909,7 @@ as $$
     where m.chat_id = id_chat
       and m.arquivo_path is not null
       and m.destinatarios is not null
-      and m.autor_id <> usuario
+      and m.autor_id is distinct from usuario
       and m.created_at >= desde
       and not exists (
           select 1 from public.downloads d
@@ -935,6 +950,7 @@ begin
         raise exception 'mensagem_nao_encontrada';
     end if;
 
+    -- autor nulo (conta apagada) nunca sou eu: a comparação dá nulo e o erro não acontece
     if msg.autor_id = eu then
         raise exception 'voce_enviou';
     end if;
@@ -1110,3 +1126,88 @@ $$;
 -- só a Edge Function (com a chave service_role) chama esta
 revoke execute on function public.arquivos_vencidos() from public, anon, authenticated;
 grant execute on function public.arquivos_vencidos() to service_role;
+
+
+-- =====================================================================
+-- 5) CONTA APAGADA
+-- =====================================================================
+-- Quando o painel apaga a conta de alguém (Authentication > Users):
+--   * as mensagens da pessoa ficam no chat, sem autor (o app mostra "Conta removida"). Antes, a
+--     exclusão em cascata levava tudo o que ela escreveu, até os comunicados do Avisos
+--   * grupo ou setor em que ela era a única admin ganha admin novo: o membro mais antigo, como em
+--     sair_do_grupo. Se ela era a última pessoa do grupo, o grupo é apagado
+--   * o Avisos fica sem responsável até o painel escolher outra (definir_responsavel_do_avisos)
+--   * o chat a dois continua saindo junto (é de duas pessoas, e uma delas não existe mais)
+
+
+-- ===== as mensagens ficam, sem autor =====
+-- autor_id nulo = conta apagada. A regra de envio continua exigindo autor_id = quem está logado,
+-- então pelo app só a exclusão da conta deixa o autor nulo.
+-- Quem compara autor_id precisa lembrar do nulo: ajustar_destinatarios usa "is distinct from".
+alter table public.mensagens
+    alter column autor_id drop not null,
+    drop constraint mensagens_autor_id_fkey,
+    add constraint mensagens_autor_id_fkey foreign key (autor_id) references auth.users (id) on delete set null;
+
+
+-- ===== nenhum grupo fica sem admin =====
+-- Roda antes de apagar a conta, enquanto a pessoa ainda está em chat_membros (depois, a cascata
+-- tira ela de todos os chats). Só olha grupo e setor: a responsável do Avisos é escolhida pelo
+-- painel, e o chat a dois não tem admin.
+-- Apagar a conta nunca pode falhar por causa daqui: se algo der errado, fica só um aviso no log
+-- (como em entrar_no_avisos) e a conta é apagada mesmo assim.
+create function public.ajustar_grupos_da_conta_apagada()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    id_grupo uuid;
+    era_admin boolean;
+    promovido uuid;
+begin
+    begin
+        -- trava cada grupo, como exigir_membro_de_grupo: uma saída ao mesmo tempo espera por esta
+        for id_grupo, era_admin in
+            select m.chat_id, m.admin
+            from public.chat_membros m
+            join public.chats c on c.id = m.chat_id
+            where m.user_id = old.id and c.tipo in ('grupo', 'setor')
+            order by m.chat_id
+            for update of c
+        loop
+            if not exists (select 1 from public.chat_membros o where o.chat_id = id_grupo and o.user_id <> old.id) then
+                -- era a última pessoa: o grupo vazio é apagado (mensagens e downloads vão junto)
+                delete from public.chats c where c.id = id_grupo;
+
+            elsif era_admin and not exists (
+                select 1 from public.chat_membros o where o.chat_id = id_grupo and o.user_id <> old.id and o.admin
+            ) then
+                -- era a única admin: o membro mais antigo assume (empate: menor user_id)
+                update public.chat_membros m set admin = true
+                where m.chat_id = id_grupo
+                  and m.user_id = (
+                      select o.user_id from public.chat_membros o
+                      where o.chat_id = id_grupo and o.user_id <> old.id
+                      order by o.entrou_em, o.user_id
+                      limit 1
+                  )
+                returning m.user_id into promovido;
+
+                perform public.registrar_no_grupo(id_grupo, promovido, public.nome_de(promovido) || ' agora é admin');
+            end if;
+        end loop;
+    exception when others then
+        raise warning 'não foi possível ajustar os grupos da conta %: %', old.id, sqlerrm;
+    end;
+    return old;
+end;
+$$;
+
+create trigger grupos_ajustar_ao_apagar_conta
+before delete on auth.users
+for each row execute function public.ajustar_grupos_da_conta_apagada();
+
+-- função interna: só o gatilho chama
+revoke execute on function public.ajustar_grupos_da_conta_apagada() from public, anon, authenticated;

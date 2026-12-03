@@ -117,3 +117,46 @@ test("quem não pode escrever não sobe arquivo", async () => {
     const [{ id: outro }] = await banco.como(BRUNO, "select public.criar_grupo('Outro', $1) as id", [[ANA]]);
     assert.match(await subir(CARLA, outro, "x3"), /row-level security/);
 });
+
+test("quem já baixou e depois sai continua contado: o arquivo não sai antes de todos baixarem", async () => {
+    await enviar(ANA, 7);
+    assert.equal((await mensagem(7)).destinatarios, 2);
+    assert.equal(await confirmar(BRUNO, 7), false);
+    await banco.como(BRUNO, "select public.sair_do_grupo($1)", [grupo]);
+    assert.equal((await mensagem(7)).destinatarios, 2, "o download do Bruno continua valendo");
+    assert.equal((await vencidos()).some((v) => v.mensagem_id === id(7)), false, "a limpeza não tira o arquivo antes da Carla baixar");
+    assert.equal(await podeVer(CARLA, 7), true);
+
+    // voltar e sair de novo também não desconta (a nova entrada fica depois do arquivo; a Carla não muda)
+    await banco.como(ANA, "select public.adicionar_membros($1, $2)", [grupo, [BRUNO]]);
+    await banco.admin("update public.chat_membros set entrou_em = entrou_em + interval '1 minute' where chat_id = $1 and user_id = $2", [grupo, BRUNO]);
+    await banco.como(BRUNO, "select public.sair_do_grupo($1)", [grupo]);
+    assert.equal((await mensagem(7)).destinatarios, 2);
+
+    assert.equal(await confirmar(CARLA, 7), true, "com a Carla, os dois destinatários baixaram");
+});
+
+test("a data da mensagem é a do banco: arquivo enviado com data no futuro vence no prazo normal", async () => {
+    await banco.como(ANA, "insert into storage.objects (bucket_id, name) values ('chat-arquivos', $1)", [caminho(8)]);
+    await banco.como(ANA, `insert into public.mensagens (id, chat_id, tipo, arquivo_path, arquivo_nome, created_at)
+        values ($1, $2, 'imagem', $3, 'foto.jpg', now() + interval '10 years')`, [id(8), grupo, caminho(8)]);
+    const [{ no_futuro }] = await banco.admin("select created_at > now() as no_futuro from public.mensagens where id = $1", [id(8)]);
+    assert.equal(no_futuro, false);
+    await envelhecer(8, "31 hours");
+    assert.equal((await vencidos()).find((v) => v.mensagem_id === id(8))?.motivo, "vencido");
+});
+
+test("a mensagem só aponta para o próprio arquivo: quem volta ao grupo não alcança um arquivo antigo", async () => {
+    await enviar(ANA, 9);
+    await envelhecer(9, "1 minute");
+    await banco.como(ANA, "select public.remover_membro($1, $2)", [grupo, CARLA]);
+    await banco.como(ANA, "select public.adicionar_membros($1, $2)", [grupo, [CARLA]]);
+    assert.equal(await podeVer(CARLA, 9), false);
+
+    // uma mensagem nova dela apontando para o arquivo antigo é recusada
+    const apontar = (caminhoDoArquivo) => banco.erroComo(CARLA, `insert into public.mensagens (chat_id, tipo, arquivo_path, arquivo_nome)
+        values ($1, 'imagem', $2, 'copia.jpg')`, [grupo, caminhoDoArquivo]);
+    assert.equal(await apontar(caminho(9)), "arquivo_invalido");
+    assert.equal(await podeVer(CARLA, 9), false);
+    assert.equal(await apontar(`${grupo}/outro-nome`), "arquivo_invalido");
+});

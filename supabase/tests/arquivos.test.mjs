@@ -43,10 +43,11 @@ test("só os dois do chat enviam e veem arquivos", async () => {
     assert.match(await banco.erroComo(CARLA, "insert into storage.objects (bucket_id, name) values ('chat-arquivos', $1)", [`${chat}/intrusa`]), /row-level security/);
 });
 
-test("mensagem não aponta para arquivo de outro chat", async () => {
-    const erro = await banco.erroComo(BRUNO, `
-        insert into public.mensagens (chat_id, tipo, arquivo_path, arquivo_nome) values ($1, 'imagem', 'outro-chat/x', 'x.jpg')`, [chat]);
-    assert.match(erro, /mensagens_arquivo_no_proprio_chat/);
+test("mensagem só aponta para o próprio arquivo (<chat>/<id da mensagem>)", async () => {
+    const apontar = (caminho) => banco.erroComo(BRUNO, `
+        insert into public.mensagens (chat_id, tipo, arquivo_path, arquivo_nome) values ($1, 'imagem', $2, 'x.jpg')`, [chat, caminho]);
+    assert.equal(await apontar("outro-chat/x"), "arquivo_invalido");
+    assert.equal(await apontar(`${chat}/x`), "arquivo_invalido", "pasta certa, mas o nome não é o id da mensagem");
 });
 
 test("confirmar download: só a destinatária, e só em mensagem com arquivo", async () => {
@@ -114,7 +115,8 @@ test("arquivo no chat direto: 1 destinatário, e o app não escolhe a contagem",
         insert into public.mensagens (id, chat_id, tipo, arquivo_path, arquivo_nome, destinatarios)
         values ($1, $2, 'imagem', $3, 'foto.jpg', 99) returning destinatarios, baixados`, [id, chat, `${chat}/${id}`]);
     assert.deepEqual(m, { destinatarios: 1, baixados: 0 });
+    const outro = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa8";
     assert.match(await banco.erroComo(BRUNO, `
-        insert into public.mensagens (chat_id, tipo, arquivo_path, arquivo_nome, baixados)
-        values ($1, 'imagem', $2, 'foto.jpg', 1)`, [chat, `${chat}/x`]), /row-level security/);
+        insert into public.mensagens (id, chat_id, tipo, arquivo_path, arquivo_nome, baixados)
+        values ($1, $2, 'imagem', $3, 'foto.jpg', 1)`, [outro, chat, `${chat}/${outro}`]), /row-level security/);
 });

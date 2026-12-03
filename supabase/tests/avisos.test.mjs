@@ -73,9 +73,10 @@ test("ninguém mexe no Avisos pelo console", async () => {
 });
 
 test("arquivo no Avisos não tem contagem de destinatários", async () => {
+    const id = "dddddddd-dddd-dddd-dddd-ddddddddddd0";
     const [m] = await banco.como(ANA, `
-        insert into public.mensagens (chat_id, tipo, arquivo_path, arquivo_nome)
-        values ($1, 'imagem', $2, 'cartaz.jpg') returning destinatarios, baixados`, [avisos, `${avisos}/cartaz`]);
+        insert into public.mensagens (id, chat_id, tipo, arquivo_path, arquivo_nome)
+        values ($1, $2, 'imagem', $3, 'cartaz.jpg') returning destinatarios, baixados`, [id, avisos, `${avisos}/${id}`]);
     assert.deepEqual(m, { destinatarios: null, baixados: 0 });
 });
 

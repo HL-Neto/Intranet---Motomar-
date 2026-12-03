@@ -23,3 +23,8 @@ select public.criar_setor(
 --   select c.nome, count(*) as membros from public.chats c
 --   join public.chat_membros m on m.chat_id = c.id
 --   where c.tipo = 'setor' group by c.id, c.nome;                           -- os setores
+
+-- Conta apagada (Authentication > Users > Delete user):
+--   * as mensagens da pessoa continuam nos chats; o autor aparece como "Conta removida"
+--   * grupo ou setor em que ela era a única admin ganha admin novo sozinho (o membro mais antigo)
+--   * se ela era a responsável pelo Avisos, rode de novo o bloco 1 com o email da nova responsável
