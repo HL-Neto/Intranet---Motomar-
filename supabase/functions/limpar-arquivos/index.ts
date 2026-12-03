@@ -29,7 +29,7 @@ Deno.serve(async () => {
         Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    // 1. o que venceu (no máximo 500 por vez; o resto fica para a próxima hora)
+    // 1. o que deve sair do Storage: vencidos, baixados e soltos (no máximo 500 por vez; o resto fica para a próxima hora)
     const { data, error } = await supabase.rpc("arquivos_vencidos");
 
     if (error) {
